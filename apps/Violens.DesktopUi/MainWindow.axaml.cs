@@ -99,6 +99,10 @@ public partial class MainWindow : Window
         // grid's ContextMenu sees the request.
         SessionsDataGrid.AddHandler(ContextRequestedEvent, SessionsDataGrid_ContextRequested, RoutingStrategies.Tunnel);
 
+        // Clicking a session shows it in the Inspectors tab, as in Fiddler.
+        // handledEventsToo: the grid handles the press itself to select the row.
+        SessionsDataGrid.AddHandler(PointerReleasedEvent, SessionsDataGrid_PointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+
         // Tunnel, so Up and Down reach the history before the text box uses them.
         QuickExecBox.AddHandler(KeyDownEvent, QuickExecBox_KeyDown, RoutingStrategies.Tunnel);
         SessionsDataGrid.ColumnReordered += (_, _) =>
@@ -453,6 +457,15 @@ public partial class MainWindow : Window
     }
 
     private void ShowComposerTab() => DetailTabs.SelectedItem = ComposerTab;
+
+    private void SessionsDataGrid_PointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton == MouseButton.Left &&
+            (e.Source as Visual)?.FindAncestorOfType<DataGridRow>(includeSelf: true) is { DataContext: Models.SessionRow })
+        {
+            DetailTabs.SelectedItem = InspectorsTab;
+        }
+    }
 
     /// <summary>The Composer's Browse button: a file to send as the request body.</summary>
     private async void BrowseComposerBodyFile_Click(object? sender, RoutedEventArgs e)

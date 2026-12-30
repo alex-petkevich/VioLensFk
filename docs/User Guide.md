@@ -133,7 +133,8 @@ them at the address VioLens shows. If you started VioLens with
 Every request/response pair VioLens sees appears as a row in the main
 grid: number, time, status, method, URL, and request/response sizes. Click a
 row to see its **Request** and **Response** panels below, each with its own
-tabs. **View > Column Layout** puts the session list on the left with the
+tabs; if another tab such as Composer or Timing is showing, clicking a row
+switches back to **Inspectors**. **View > Column Layout** puts the session list on the left with the
 tabs to its right, as in Fiddler Classic; **View > Default Layout** puts it
 back above them. **View > Session List Columns** chooses which columns show.
 **View > Stay on Top** keeps the VioLens window above other windows.

@@ -862,7 +862,7 @@
             <Setter Property="IsVisible" Value="False" />
           </Style>
         </TabControl.Styles>
-        <TabItem Header="Inspectors">
+        <TabItem Header="Inspectors" x:Name="InspectorsTab">
       <Grid ColumnDefinitions="*,4,*">
         <DockPanel Grid.Column="0">
           <TextBlock DockPanel.Dock="Top" Text="Request" FontWeight="Bold" Foreground="{DynamicResource AppAccentBrush}" Margin="0,0,0,4" />
