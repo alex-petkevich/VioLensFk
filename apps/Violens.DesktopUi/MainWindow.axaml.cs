@@ -72,6 +72,7 @@ public partial class MainWindow : Window
     private readonly List<Control> _extensionToolsItems = [];
 
     private bool _placementApplied;
+    private bool _composerHistoryMenuPending;
 
     // The window's last position and size while it was neither maximized
     // nor minimized -- what's saved, so a maximized window comes back
@@ -203,6 +204,7 @@ public partial class MainWindow : Window
             _viewModel.FindFocusRequested -= FocusFindBox;
             _viewModel.FindResultsChanged -= RefreshFindHighlights;
             _viewModel.QuickExecSelectionRequested -= SelectQuickExecMatches;
+            _viewModel.ComposerHistoryEntries.CollectionChanged -= OnComposerHistoryChanged;
         }
 
         _viewModel = DataContext as MainWindowViewModel;
@@ -215,6 +217,8 @@ public partial class MainWindow : Window
             _viewModel.FindFocusRequested += FocusFindBox;
             _viewModel.FindResultsChanged += RefreshFindHighlights;
             _viewModel.QuickExecSelectionRequested += SelectQuickExecMatches;
+            _viewModel.ComposerHistoryEntries.CollectionChanged += OnComposerHistoryChanged;
+            RebuildComposerHistoryMenu();
             ApplyPlacement(_viewModel);
             ApplyLayout();
             RefreshRulesMenu();
@@ -471,10 +475,31 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>The Composer's History drop-down: the requests sent, newest first, then Clear History.</summary>
-    private void ComposerHistoryFlyout_Opening(object? sender, EventArgs e)
+    private void OnComposerHistoryChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (sender is not MenuFlyout flyout || _viewModel is not { } viewModel)
+        // The history is refilled an entry at a time, so build the menu once
+        // after the last change rather than on every one.
+        if (_composerHistoryMenuPending)
+        {
+            return;
+        }
+
+        _composerHistoryMenuPending = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _composerHistoryMenuPending = false;
+            RebuildComposerHistoryMenu();
+        });
+    }
+
+    /// <summary>
+    /// Fills the Composer's History drop-down: the requests sent, newest
+    /// first, then Clear History. Built ahead of time, since a MenuFlyout
+    /// whose items change while it opens shows nothing.
+    /// </summary>
+    private void RebuildComposerHistoryMenu()
+    {
+        if (ComposerHistoryButton.Flyout is not MenuFlyout flyout || _viewModel is not { } viewModel)
         {
             return;
         }
@@ -495,6 +520,7 @@ public partial class MainWindow : Window
             header.Children.Add(sent);
 
             var item = new MenuItem { Header = header };
+            Avalonia.Automation.AutomationProperties.SetName(item, $"{entry.Method} {entry.Url}");
             item.Click += (_, _) => viewModel.LoadComposerHistoryEntry(entry);
             flyout.Items.Add(item);
         }
