@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
@@ -64,6 +65,7 @@ public partial class MainWindow : Window
     private bool _extensionTabsAdded;
 
     private bool _extensionMenusAttached;
+    private object? _autoScrollTarget;
 
     private readonly List<Control> _extensionTopMenus = [];
 
@@ -192,6 +194,7 @@ public partial class MainWindow : Window
         if (_viewModel is not null)
         {
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _viewModel.FilteredSessions.CollectionChanged -= OnFilteredSessionsChanged;
             _viewModel.ComposerShowRequested -= ShowComposerTab;
             _viewModel.FindFocusRequested -= FocusFindBox;
             _viewModel.FindResultsChanged -= RefreshFindHighlights;
@@ -203,6 +206,7 @@ public partial class MainWindow : Window
         if (_viewModel is not null)
         {
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+            _viewModel.FilteredSessions.CollectionChanged += OnFilteredSessionsChanged;
             _viewModel.ComposerShowRequested += ShowComposerTab;
             _viewModel.FindFocusRequested += FocusFindBox;
             _viewModel.FindResultsChanged += RefreshFindHighlights;
@@ -389,6 +393,39 @@ public partial class MainWindow : Window
             Grid.SetRow(panes[i], columns ? 0 : i);
             Grid.SetColumn(panes[i], columns ? i : 0);
         }
+    }
+
+    /// <summary>
+    /// View &gt; AutoScroll Sessions: brings the newest session into view.
+    /// Posted, so the grid has its row before it's asked to scroll to it,
+    /// and once per batch of additions (a capture burst, a filter change, a
+    /// loaded archive) rather than once per row.
+    /// </summary>
+    private void OnFilteredSessionsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action != NotifyCollectionChangedAction.Add ||
+            e.NewItems is not { Count: > 0 } added ||
+            _viewModel?.AutoScrollSessions != true)
+        {
+            return;
+        }
+
+        var alreadyPosted = _autoScrollTarget is not null;
+        _autoScrollTarget = added[added.Count - 1];
+        if (alreadyPosted)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            var newest = _autoScrollTarget;
+            _autoScrollTarget = null;
+            if (newest is not null && _viewModel?.AutoScrollSessions == true && _viewModel.FilteredSessions.Contains(newest))
+            {
+                SessionsDataGrid.ScrollIntoView(newest, null);
+            }
+        }, DispatcherPriority.Background);
     }
 
     /// <summary>Ctrl+F: puts the cursor in the Find box, with its text selected so typing replaces it.</summary>
@@ -710,7 +747,7 @@ public partial class MainWindow : Window
     private string? ColumnKey(DataGridColumn column) =>
         _columnKeys.TryGetValue(column, out var key) ? key : column.Header as string;
 
-    /// <summary>Shows or hides every column as the saved choice says, and refreshes Tools > Session List Columns.</summary>
+    /// <summary>Shows or hides every column as the saved choice says, and refreshes View > Session List Columns.</summary>
     private void ApplyColumnVisibility()
     {
         if (_viewModel is null)

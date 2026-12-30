@@ -12,6 +12,7 @@
         Width="1100"
         Height="720"
         Icon="avares://Violens.DesktopUi/Assets/violens-icon.png"
+        Topmost="{Binding StayOnTop}"
         Background="{DynamicResource AppBackgroundBrush}">
 
   <!-- One DataTemplate per InspectorContent type. Avalonia looks these up in
@@ -173,10 +174,6 @@
              TextWizardWindow). Text selected in an inspector when it opens
              becomes its input. -->
         <MenuItem Header="_TextWizard…" Click="TextWizardMenuItem_Click" HotKey="Ctrl+E" InputGesture="Ctrl+E" />
-        <!-- Show or hide session-list columns (also on right-click of a
-             column header). Filled in by MainWindow.axaml.cs, since script
-             and extension columns come and go. -->
-        <MenuItem Header="Session List _Columns" x:Name="ColumnsMenu" />
         <!-- Scripts send QuickExec commands with violens-exec (see
              MainWindowViewModel.Automation.cs). -->
         <MenuItem Header="Accept Commands from _violens-exec"
@@ -195,6 +192,16 @@
       <MenuItem Header="_View" x:Name="ViewMenu">
         <MenuItem Header="_Default Layout" ToggleType="Radio" GroupName="Layout" IsChecked="{Binding UseDefaultLayout, Mode=TwoWay}" />
         <MenuItem Header="_Column Layout" ToggleType="Radio" GroupName="Layout" IsChecked="{Binding UseColumnLayout, Mode=TwoWay}" />
+        <Separator />
+        <!-- Show or hide session-list columns (also on right-click of a
+             column header). Filled in by MainWindow.axaml.cs, since script
+             and extension columns come and go. -->
+        <MenuItem Header="_Session List Columns" x:Name="ColumnsMenu" />
+        <Separator />
+        <!-- Keeps the main window above other windows (Window.Topmost). -->
+        <MenuItem Header="Stay on _Top" ToggleType="CheckBox" IsChecked="{Binding StayOnTop, Mode=TwoWay}" />
+        <!-- Scrolls the session list to each new session (MainWindow.axaml.cs). -->
+        <MenuItem Header="_AutoScroll Sessions" ToggleType="CheckBox" IsChecked="{Binding AutoScrollSessions, Mode=TwoWay}" />
       </MenuItem>
 
       <!-- Documentation opens the bundled User Guide. About and Copy

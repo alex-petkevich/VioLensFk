@@ -102,6 +102,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     private bool _showLegacyExtensionHostPanel;
     private bool _showAlsoBreakOnRow;
     private bool _useColumnLayout;
+    private bool _stayOnTop;
+    private bool _autoScrollSessions;
 
     /// <summary>Restarted on every capture, so the dot stays lit through a burst.</summary>
     private readonly DispatcherTimer _captureFlashTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
@@ -408,6 +410,36 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
             {
                 _preferences.SetBoolPref(PreferenceKeys.ColumnLayout, value);
                 RaisePropertyChanged(nameof(UseDefaultLayout));
+            }
+        }
+    }
+
+    /// <summary>View &gt; Stay on Top: keeps the main window above other windows.</summary>
+    public bool StayOnTop
+    {
+        get => _stayOnTop;
+        set
+        {
+            if (SetField(ref _stayOnTop, value))
+            {
+                _preferences.SetBoolPref(PreferenceKeys.StayOnTop, value);
+            }
+        }
+    }
+
+    /// <summary>
+    /// View &gt; AutoScroll Sessions: the session list scrolls to each new
+    /// session as it arrives (MainWindow.axaml.cs). On by default, as in
+    /// Fiddler Classic.
+    /// </summary>
+    public bool AutoScrollSessions
+    {
+        get => _autoScrollSessions;
+        set
+        {
+            if (SetField(ref _autoScrollSessions, value))
+            {
+                _preferences.SetBoolPref(PreferenceKeys.AutoScrollSessions, value);
             }
         }
     }
@@ -845,6 +877,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         _showLegacyExtensionHostPanel = _preferences.GetBoolPref(PreferenceKeys.ShowLegacyExtensionHostPanel, false);
         _showAlsoBreakOnRow = _preferences.GetBoolPref(PreferenceKeys.ShowAlsoBreakOnRow, false);
         _useColumnLayout = _preferences.GetBoolPref(PreferenceKeys.ColumnLayout, false);
+        _stayOnTop = _preferences.GetBoolPref(PreferenceKeys.StayOnTop, false);
+        _autoScrollSessions = _preferences.GetBoolPref(PreferenceKeys.AutoScrollSessions, true);
 
         _filterText = _preferences.GetStringPref(PreferenceKeys.FilterText, string.Empty);
         _query = SessionQuery.Parse(_filterText);

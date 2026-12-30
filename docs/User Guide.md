@@ -135,7 +135,10 @@ grid: number, time, status, method, URL, and request/response sizes. Click a
 row to see its **Request** and **Response** panels below, each with its own
 tabs. **View > Column Layout** puts the session list on the left with the
 tabs to its right, as in Fiddler Classic; **View > Default Layout** puts it
-back above them.
+back above them. **View > Session List Columns** chooses which columns show.
+**View > Stay on Top** keeps the VioLens window above other windows.
+**View > AutoScroll Sessions** (on by default) scrolls the list to each new
+session as it arrives.
 
 The Request and Response panels have these tabs:
 
@@ -247,7 +250,7 @@ through, or be hidden (it's still captured and saved). Extensions can add
 columns to the list, too.
 
 To choose which columns the list shows, **right-click any column header**
-(or use **Tools > Session List Columns**) and check or uncheck columns.
+(or use **View > Session List Columns**) and check or uncheck columns.
 Every column can be hidden except **#** and **URL**, including the
 Waterfall and Image Bloat columns and columns a script or extension added;
 **Show All Columns** brings them all back. Drag a header to move its
@@ -438,8 +441,7 @@ conversion you used.
 Several panels are hidden by default. You turn each one on or off from
 the **Tools** menu: those entries are checkboxes, and checking one shows
 the panel on the main screen. Unchecking it hides the panel again but
-keeps whatever you'd set up in it. Tools also opens TextWizard and the
-column chooser:
+keeps whatever you'd set up in it. Tools also opens TextWizard:
 
 | Tools menu entry | Shows |
 |---|---|
@@ -453,7 +455,6 @@ column chooser:
 | Connections | The upstream proxy setting and "Allow remote computers to connect" (see below) |
 | Accept Commands from violens-exec | Whether scripts can drive VioLens with `violens-exec` (on by default; see "Driving VioLens from scripts") |
 | TextWizard… | Encodes and decodes text (see "TextWizard") |
-| Session List Columns | Which columns the session list shows (see "The session list") |
 
 Unchecking "Break on Requests", "Break on Responses" or "Also Break On"
 only hides that control. It doesn't clear a rule you'd already set. While
@@ -927,7 +928,8 @@ and macOS:
 - Whether to accept commands from `violens-exec`
 - How many sessions to keep
 - The window's size and position, and whether it was maximized
-- The layout (View > Default Layout or Column Layout)
+- The layout (View > Default Layout or Column Layout), View > Stay on Top
+  and View > AutoScroll Sessions
 - The session list's columns: which are shown, their order and widths
 - TextWizard's last conversion and character encoding
 - The AutoResponder rules (in their own file, `autoresponder-rules.json`,

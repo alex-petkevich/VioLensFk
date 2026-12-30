@@ -12,7 +12,7 @@
         Icon="avares://Violens.DesktopUi/Assets/violens-icon.png"
         Background="{DynamicResource AppBackgroundBrush}">
 
-  <!-- Tools > Session List Columns > Customize Columns: which columns show,
+  <!-- View > Session List Columns > Customize Columns: which columns show,
        and in what order (top is leftmost). # and URL always show. Nothing
        changes until OK. -->
   <DockPanel Margin="20">

@@ -5,7 +5,7 @@ namespace Violens.DesktopUi.ViewModels;
 
 /// <summary>
 /// Which session-list columns are hidden (right-click a column header, or
-/// Tools > Session List Columns), and their order and widths. Columns are known by a key: the header
+/// View > Session List Columns), and their order and widths. Columns are known by a key: the header
 /// for the built-in columns, <c>script:</c> plus the title for a
 /// FiddlerScript <c>[BindUIColumn]</c>, <c>flag:</c> plus the flag name for
 /// an extension's column. A hidden column stays hidden across runs, and a

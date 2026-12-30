@@ -40,7 +40,7 @@ Both are built: see "Compiled .NET extension compatibility" below.
 | bzip2 / `compress` encodings | Not supported (never used on the web) |
 | SDCH | Recognized, not decoded |
 | Session filtering (DevTools-style `method:`/`host:`/`status:` query grammar) | Shipped; new compared with Fiddler Classic (tenet 3) |
-| Session list column chooser (show/hide columns) | Shipped: right-click a header or Tools > Session List Columns; covers built-in, script and extension columns; visibility, order and widths remembered; Reset Columns; a Customize Columns dialog; per-column Find and Highlight Repeated Values |
+| Session list column chooser (show/hide columns) | Shipped: right-click a header or View > Session List Columns; covers built-in, script and extension columns; visibility, order and widths remembered; Reset Columns; a Customize Columns dialog; per-column Find and Highlight Repeated Values |
 | Find Sessions (Ctrl+F) | Shipped: text or regex, requests/responses, headers/bodies (decompressed), match case; highlights matches, F3 for next |
 | Statistics and Timeline (per-phase timings) | Shipped, DevTools-style: waterfall column, Timing tab, request summary, Statistics tab; timings in SAZ SessionTimers and HAR |
 | System proxy auto-registration with crash recovery | Shipped on Windows (WinINET), macOS (`networksetup`, per network service) and Linux (GNOME's settings via `gsettings`, KDE Plasma's via `kwriteconfig`; tested by hand on Ubuntu (GNOME), not yet on KDE Plasma). macOS has only been partly tested on a real Mac; the full hands-on test (including whether `networksetup` needs admin rights) is item 3 of the Project Plan's Road to 1.0 |

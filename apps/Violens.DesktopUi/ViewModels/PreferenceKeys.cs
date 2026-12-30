@@ -21,6 +21,12 @@ internal static class PreferenceKeys
     /// </summary>
     public const string ColumnLayout = "violens.ui.layout.columns";
 
+    /// <summary>View &gt; Stay on Top: the main window stays above other windows.</summary>
+    public const string StayOnTop = "violens.ui.window.topmost";
+
+    /// <summary>View &gt; AutoScroll Sessions: the session list scrolls to each new session.</summary>
+    public const string AutoScrollSessions = "violens.ui.sessionlist.autoscroll";
+
     public const string FilterText = "violens.ui.filter.text";
 
     /// <summary>How many sessions to keep, oldest removed first; 0 keeps every session.</summary>
