@@ -138,7 +138,8 @@ tabs to its right, as in Fiddler Classic; **View > Default Layout** puts it
 back above them. **View > Session List Columns** chooses which columns show.
 **View > Stay on Top** keeps the VioLens window above other windows.
 **View > AutoScroll Sessions** (on by default) scrolls the list to each new
-session as it arrives.
+session as it arrives. **View > Themes** switches the colours: **Default**
+(the dark navy VioLens look), **Light** (like Fiddler Classic) or **Dark**.
 
 The Request and Response panels have these tabs:
 
@@ -928,8 +929,8 @@ and macOS:
 - Whether to accept commands from `violens-exec`
 - How many sessions to keep
 - The window's size and position, and whether it was maximized
-- The layout (View > Default Layout or Column Layout), View > Stay on Top
-  and View > AutoScroll Sessions
+- The layout (View > Default Layout or Column Layout), View > Stay on Top,
+  View > AutoScroll Sessions and View > Themes
 - The session list's columns: which are shown, their order and widths
 - TextWizard's last conversion and character encoding
 - The AutoResponder rules (in their own file, `autoresponder-rules.json`,

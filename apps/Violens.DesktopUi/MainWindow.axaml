@@ -202,6 +202,13 @@
         <MenuItem Header="Stay on _Top" ToggleType="CheckBox" IsChecked="{Binding StayOnTop, Mode=TwoWay}" />
         <!-- Scrolls the session list to each new session (MainWindow.axaml.cs). -->
         <MenuItem Header="_AutoScroll Sessions" ToggleType="CheckBox" IsChecked="{Binding AutoScrollSessions, Mode=TwoWay}" />
+        <Separator />
+        <!-- Colours for every window (AppThemes). -->
+        <MenuItem Header="T_hemes">
+          <MenuItem Header="_Default" ToggleType="Radio" GroupName="Theme" IsChecked="{Binding IsDefaultTheme, Mode=TwoWay}" />
+          <MenuItem Header="_Light" ToggleType="Radio" GroupName="Theme" IsChecked="{Binding IsLightTheme, Mode=TwoWay}" />
+          <MenuItem Header="Dar_k" ToggleType="Radio" GroupName="Theme" IsChecked="{Binding IsDarkTheme, Mode=TwoWay}" />
+        </MenuItem>
       </MenuItem>
 
       <!-- Documentation opens the bundled User Guide. About and Copy

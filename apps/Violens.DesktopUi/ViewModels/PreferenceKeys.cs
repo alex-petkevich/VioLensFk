@@ -27,6 +27,9 @@ internal static class PreferenceKeys
     /// <summary>View &gt; AutoScroll Sessions: the session list scrolls to each new session.</summary>
     public const string AutoScrollSessions = "violens.ui.sessionlist.autoscroll";
 
+    /// <summary>View &gt; Themes: <c>default</c>, <c>light</c> or <c>dark</c>.</summary>
+    public const string Theme = "violens.ui.theme";
+
     public const string FilterText = "violens.ui.filter.text";
 
     /// <summary>How many sessions to keep, oldest removed first; 0 keeps every session.</summary>

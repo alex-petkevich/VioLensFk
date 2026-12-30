@@ -11,14 +11,28 @@ namespace Violens.DesktopUi.ViewModels;
 /// </summary>
 public sealed class CompareRow
 {
-    // Immutable brushes: rows are built off the UI thread.
-    public static readonly IBrush RemovedBrush = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.Parse("#3D1F27"));
-    public static readonly IBrush AddedBrush = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.Parse("#173A2A"));
-    public static readonly IBrush ChangedBrush = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.Parse("#2E2A17"));
-    public static readonly IBrush GapBrush = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.Parse("#0E111C"));
+    // Immutable brushes: rows are built off the UI thread. Picked for the
+    // theme in use when the comparison is made.
+    private static readonly IBrush DarkRemoved = Solid("#3D1F27");
+    private static readonly IBrush DarkAdded = Solid("#173A2A");
+    private static readonly IBrush DarkChanged = Solid("#2E2A17");
+    private static readonly IBrush DarkGap = Solid("#0E111C");
+    private static readonly IBrush DarkHighlight = Solid("#6B5A1A");
+    private static readonly IBrush LightRemoved = Solid("#FDE2E4");
+    private static readonly IBrush LightAdded = Solid("#DDF4E4");
+    private static readonly IBrush LightChanged = Solid("#FFF5CC");
+    private static readonly IBrush LightGap = Solid("#EBEBEB");
+    private static readonly IBrush LightHighlight = Solid("#FFD966");
+
+    public static IBrush RemovedBrush => AppThemes.IsLight ? LightRemoved : DarkRemoved;
+    public static IBrush AddedBrush => AppThemes.IsLight ? LightAdded : DarkAdded;
+    public static IBrush ChangedBrush => AppThemes.IsLight ? LightChanged : DarkChanged;
+    public static IBrush GapBrush => AppThemes.IsLight ? LightGap : DarkGap;
 
     /// <summary>The differing part of a changed line.</summary>
-    public static readonly IBrush HighlightBrush = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.Parse("#6B5A1A"));
+    public static IBrush HighlightBrush => AppThemes.IsLight ? LightHighlight : DarkHighlight;
+
+    private static IBrush Solid(string color) => new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.Parse(color));
 
     public required DiffKind Kind { get; init; }
     public string LeftNumber { get; init; } = string.Empty;

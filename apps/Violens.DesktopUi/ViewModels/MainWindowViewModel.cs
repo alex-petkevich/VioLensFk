@@ -104,6 +104,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     private bool _useColumnLayout;
     private bool _stayOnTop;
     private bool _autoScrollSessions;
+    private AppTheme _theme;
 
     /// <summary>Restarted on every capture, so the dot stays lit through a burst.</summary>
     private readonly DispatcherTimer _captureFlashTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
@@ -441,6 +442,51 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
             {
                 _preferences.SetBoolPref(PreferenceKeys.AutoScrollSessions, value);
             }
+        }
+    }
+
+    /// <summary>View &gt; Themes. Applied to every open window straight away.</summary>
+    public AppTheme Theme
+    {
+        get => _theme;
+        set
+        {
+            if (SetField(ref _theme, value))
+            {
+                AppThemes.Apply(value);
+                _preferences.SetStringPref(PreferenceKeys.Theme, value.ToString().ToLowerInvariant());
+                RaisePropertyChanged(nameof(IsDefaultTheme));
+                RaisePropertyChanged(nameof(IsLightTheme));
+                RaisePropertyChanged(nameof(IsDarkTheme));
+            }
+        }
+    }
+
+    // The View > Themes radio items. Only checking one does anything:
+    // the others are unchecked as a result.
+    public bool IsDefaultTheme
+    {
+        get => _theme == AppTheme.Default;
+        set => SelectTheme(value, AppTheme.Default);
+    }
+
+    public bool IsLightTheme
+    {
+        get => _theme == AppTheme.Light;
+        set => SelectTheme(value, AppTheme.Light);
+    }
+
+    public bool IsDarkTheme
+    {
+        get => _theme == AppTheme.Dark;
+        set => SelectTheme(value, AppTheme.Dark);
+    }
+
+    private void SelectTheme(bool isChecked, AppTheme theme)
+    {
+        if (isChecked)
+        {
+            Theme = theme;
         }
     }
 
@@ -879,6 +925,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         _useColumnLayout = _preferences.GetBoolPref(PreferenceKeys.ColumnLayout, false);
         _stayOnTop = _preferences.GetBoolPref(PreferenceKeys.StayOnTop, false);
         _autoScrollSessions = _preferences.GetBoolPref(PreferenceKeys.AutoScrollSessions, true);
+        _theme = _preferences.GetStringPref(PreferenceKeys.Theme, "default").Trim().ToLowerInvariant() switch
+        {
+            "light" => AppTheme.Light,
+            "dark" => AppTheme.Dark,
+            _ => AppTheme.Default,
+        };
+        AppThemes.Apply(_theme);
 
         _filterText = _preferences.GetStringPref(PreferenceKeys.FilterText, string.Empty);
         _query = SessionQuery.Parse(_filterText);
