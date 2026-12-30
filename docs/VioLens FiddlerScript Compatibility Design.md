@@ -160,6 +160,13 @@ keeps the Host header. The runner returns the new server as
 fresh connection to it instead of the original server. Setting the server
 also updates the Host header.
 
+A request sent straight to the listener (an origin-form target with a Host
+header naming the proxy's own address and port, as from an app pointed at
+VioLens as a reverse proxy) goes through the pipeline too, so these rules
+apply to it. If it's still addressed to the proxy after the script,
+extensions and breakpoints, VioLens answers it with its home page (see
+`ProxyHomePage`) instead of forwarding it to itself.
+
 Scripts are written against .NET strings (`oSession.url.Replace("a/", "")`),
 so the host adds the common `System.String` methods to JavaScript strings:
 `Replace` (every occurrence, ordinal), `ToLower`/`ToUpper` (and the

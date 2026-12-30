@@ -788,6 +788,13 @@ app in these places:
 - **Extra grid columns**: a script can declare its own columns, which are
   added after the built-in ones once the script loads.
 
+**Using VioLens as a reverse proxy.** As in Fiddler, an app can call
+VioLens's own address directly (say `http://localhost:8888/leasing-api/…`)
+and let `OnBeforeRequest` send the request on by setting `oSession.host`,
+`oSession.fullUrl` and so on. Such requests show up as sessions. One that
+no rule sends anywhere gets VioLens's own home page, root certificate or a
+404, and is recorded too.
+
 ## Extensions
 
 VioLens loads compiled .NET extensions (its version of Fiddler Classic's

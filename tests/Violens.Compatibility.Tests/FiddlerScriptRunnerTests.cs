@@ -93,6 +93,12 @@ public class FiddlerScriptRunnerTests
         Assert.Equal(new ScriptTarget("https", "backend.example.org", 443), redirected.Redirect);
         Assert.Equal("/v1/offers", redirected.Request.Target);
         Assert.Null(untouched.Redirect);
+
+        // Sent straight to the proxy, as a reverse proxy: http on its own port.
+        var reverseProxied = runner.RunOnBeforeRequest(
+            3, new ScriptTarget("http", "localhost", 8888), SampleRequest(target: "/leasing-api/auth/login"));
+        Assert.Equal(new ScriptTarget("https", "backend.example.org", 443), reverseProxied.Redirect);
+        Assert.Equal("/auth/login", reverseProxied.Request.Target);
     }
 
     [Fact]

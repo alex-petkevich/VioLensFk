@@ -704,13 +704,19 @@ public sealed class InterceptingProxyListener
                 // an http:// request is captured and forwarded like HTTPS
                 // traffic; anything else (an ftp:// URL, say) is answered
                 // rather than silently dropped.
-                if (ProxyHomePage.IsRequestForProxy(first.Target, Port))
+                //
+                // An origin-form request with a Host header was sent straight
+                // to VioLens, as to a reverse proxy: like Fiddler, it becomes a
+                // session so FiddlerScript and other rules can send it to a
+                // server; one no rule sends anywhere still gets the home page.
+                var isReverseProxied = IsSentAsToReverseProxy(first);
+                if (ProxyHomePage.IsRequestForProxy(first.Target, Port) && !isReverseProxied)
                 {
                     await AnswerAsync(clientStream, first, ProxyHomePage.Build(first.Target, _leafProvider.IssuerCertificateDer), cancellationToken);
                     return;
                 }
 
-                if (!first.Target.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+                if (!isReverseProxied && !first.Target.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
                 {
                     await AnswerAsync(clientStream, first, ProxyHomePage.NotForwarded(first.Method, first.Target), cancellationToken);
                     return;
@@ -981,6 +987,23 @@ public sealed class InterceptingProxyListener
         return ipv4Compatible || nat64 ? new IPAddress(bytes.AsSpan(12)) : address;
     }
 
+    /// <summary>
+    /// An origin-form target ("/...") plus a Host header: a request sent
+    /// straight to VioLens, as to a reverse proxy. A Host header naming this
+    /// machine without a port means VioLens itself, not port 80.
+    /// </summary>
+    private static bool IsSentAsToReverseProxy(CapturedRequest request)
+    {
+        var host = ContentDecoder.FindHeader(request.Headers, "Host")?.Trim();
+        if (!request.Target.StartsWith('/') || string.IsNullOrEmpty(host))
+        {
+            return false;
+        }
+
+        var hasPort = host.StartsWith('[') ? host.Contains("]:", StringComparison.Ordinal) : host.Contains(':');
+        return hasPort || !ProxyHomePage.IsProxyItself(host.Trim('[', ']'), 0, 0);
+    }
+
     /// <summary>Drains a plain request's body, sends VioLens's own answer, and logs it.</summary>
     private static async Task AnswerAsync(Stream clientStream, CapturedRequest request, CapturedResponse answer, CancellationToken cancellationToken)
     {
@@ -1056,7 +1079,9 @@ public sealed class InterceptingProxyListener
             target => new Http1Upstream(
                 target.Scheme == "https", target.Host, target.Port, chooseRoutes, proxyCredential, validateServer,
                 chooseClientCertificate: chooseClientCertificate, confirmPlaintext: confirmPlaintext, lendsIdentity: lendsIdentity,
-                forRemoteClient: isRemoteClient)));
+                forRemoteClient: isRemoteClient),
+            (host, port) => ProxyHomePage.IsProxyItself(host, port, ownPort),
+            rootCertificateDer));
         var client = new Http1ClientExchange(clientConnection, clientTls);
         using var upstream = new Http1Upstream(
             isTls, targetHost, targetPort, chooseRoutes, proxyCredential, validateServer, chooseClientCertificate: chooseClientCertificate,
@@ -1095,7 +1120,11 @@ public sealed class InterceptingProxyListener
                     return;
                 }
 
-                if (isRemoteClient && await IsOffLimitsToRemoteClientsAsync(plainHost, cancellationToken))
+                // A request for VioLens itself is answered by the pipeline
+                // unless a rule sends it elsewhere, and a redirected
+                // exchange's connection checks its own addresses.
+                if (isRemoteClient && !ProxyHomePage.IsProxyItself(plainHost, plainPort, ownPort) &&
+                    await IsOffLimitsToRemoteClientsAsync(plainHost, cancellationToken))
                 {
                     await AnswerAsync(clientTls, requestPreamble, ProxyHomePage.NotForThisComputer(requestPreamble.Target), cancellationToken);
                     return;

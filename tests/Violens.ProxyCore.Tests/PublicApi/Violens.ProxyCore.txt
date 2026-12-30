@@ -222,6 +222,8 @@ Violens.ProxyCore.Proxy.AutoConfig.SystemPacHost::System.Void Log(System.String 
 Violens.ProxyCore.Proxy.AutoConfig.SystemPacHost::static Violens.ProxyCore.Proxy.AutoConfig.SystemPacHost Instance { get; }
 Violens.ProxyCore.Proxy.ComposerClient::static System.Boolean TryResolve(Violens.ProxyCore.Http.CapturedRequest request, out System.Uri url, out Violens.ProxyCore.Http.CapturedRequest toSend, out System.String error)
 Violens.ProxyCore.Proxy.ComposerClient::static System.Threading.Tasks.Task<Violens.ProxyCore.Http.CapturedResponse> SendAsync(System.Int32 listenerPort, System.Byte[] rootCertificateDer, System.Uri url, Violens.ProxyCore.Http.CapturedRequest request, System.Threading.CancellationToken cancellationToken)
+Violens.ProxyCore.Proxy.ComposerRedirects::const System.Int32 MaxRedirects = 10
+Violens.ProxyCore.Proxy.ComposerRedirects::static System.Boolean TryGetNext(System.Uri url, Violens.ProxyCore.Http.CapturedRequest request, Violens.ProxyCore.Http.CapturedResponse response, out System.Uri nextUrl, out Violens.ProxyCore.Http.CapturedRequest nextRequest)
 Violens.ProxyCore.Proxy.InterceptingProxyListener::.ctor(System.Int32 port, Violens.ProxyCore.Certificates.LeafCertificateProvider leafProvider, Violens.ProxyCore.Sessions.SessionStore sessionStore, Violens.ProxyCore.Breakpoints.BreakpointManager breakpointManager = null, Violens.ProxyCore.AutoResponder.AutoResponderRules autoResponderRules = null, Violens.ProxyCore.Scripting.IScriptRunner scriptRunner = null, Violens.ProxyCore.Extensions.IExtensionAutoTamperHost extensionHost = null, Violens.ProxyCore.Extensions.IExtensionSessionHost sessionHost = null, System.Boolean allowRemoteClients = false)
 Violens.ProxyCore.Proxy.InterceptingProxyListener::System.Boolean AllowsRemoteClients { get; }
 Violens.ProxyCore.Proxy.InterceptingProxyListener::System.Boolean Http2Enabled { get; set; }
@@ -601,6 +603,7 @@ static class Violens.ProxyCore.Http.ContentDecoder
 static class Violens.ProxyCore.Http.HttpMessageText
 static class Violens.ProxyCore.Http.HttpVersions
 static class Violens.ProxyCore.Proxy.ComposerClient
+static class Violens.ProxyCore.Proxy.ComposerRedirects
 static class Violens.ProxyCore.ProxyEngine
 static class Violens.ProxyCore.Sessions.HarReader
 static class Violens.ProxyCore.Sessions.HarWriter

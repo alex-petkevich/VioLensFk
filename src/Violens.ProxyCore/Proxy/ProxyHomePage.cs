@@ -41,8 +41,54 @@ internal static class ProxyHomePage
             return false;
         }
 
-        return string.Equals(uri.Host, HostName, StringComparison.OrdinalIgnoreCase) ||
-               (uri.Port == ownPort && LocalNetwork.IsThisMachine(uri.Host));
+        return IsProxyItself(uri.Host, uri.Port, ownPort);
+    }
+
+    /// <summary>
+    /// True when <paramref name="host"/>:<paramref name="port"/> is VioLens's
+    /// own listener: the host name <see cref="HostName"/>, or this machine
+    /// (by address or name) on <paramref name="ownPort"/>.
+    /// </summary>
+    public static bool IsProxyItself(string host, int port, int ownPort)
+    {
+        if (string.Equals(host, HostName, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (port != ownPort)
+        {
+            return false;
+        }
+
+        return LocalNetwork.IsThisMachine(host) || IsThisMachineName(host);
+    }
+
+    private static bool IsThisMachineName(string host)
+    {
+        foreach (var name in new[] { Environment.MachineName, SafeHostName() })
+        {
+            if (!string.IsNullOrEmpty(name) &&
+                (string.Equals(host, name, StringComparison.OrdinalIgnoreCase) ||
+                 host.StartsWith(name + ".", StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string SafeHostName()
+    {
+        try
+        {
+            return Dns.GetHostName();
+        }
+        catch (System.Net.Sockets.SocketException)
+        {
+            return string.Empty;
+        }
     }
 
     /// <summary>The response for a request to the proxy itself: the certificate, or the page that links to it.</summary>

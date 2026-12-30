@@ -226,6 +226,55 @@ public class ListenerHookTests
         }
     }
 
+    [Fact]
+    public async Task ARequestSentStraightToTheListenerGoesWhereTheScriptSendsIt()
+    {
+        using var root = NewRoot();
+        await using var redirected = UpstreamProxyTests.FakeProxy.Start("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nredirected");
+        var (store, recorded) = RecordingStore();
+        var script = new RedirectingScript(new ScriptTarget("http", "127.0.0.1", redirected.Port));
+        var listener = InterceptingProxyListener.StartOnAvailablePort(
+            0, new LeafCertificateProvider(root), store, scriptRunner: script);
+        try
+        {
+            // As Fiddler's reverse-proxy rules expect: the app calls the proxy's own port.
+            var response = await SendPlainAsync(
+                listener.Port, $"GET /flow-server/x HTTP/1.1\r\nHost: localhost:{listener.Port}\r\n\r\n");
+
+            Assert.Equal("redirected", Encoding.ASCII.GetString(response.Body));
+            Assert.StartsWith("GET /x HTTP/1.1\r\n", await redirected.Received.Task.WaitAsync(Wait));
+            Assert.Equal(new ScriptTarget("http", "localhost", listener.Port), script.SeenTarget);
+            await recorded.Task.WaitAsync(Wait);
+        }
+        finally
+        {
+            listener.Stop();
+        }
+    }
+
+    [Fact]
+    public async Task ARequestSentStraightToTheListenerThatNoRuleSendsOnIsAnsweredByVioLens()
+    {
+        using var root = NewRoot();
+        var (store, recorded) = RecordingStore();
+        var listener = InterceptingProxyListener.StartOnAvailablePort(
+            0, new LeafCertificateProvider(root), store, scriptRunner: new RecordingScript());
+        try
+        {
+            var response = await SendPlainAsync(
+                listener.Port, $"GET /leasing-api/auth/login HTTP/1.1\r\nHost: localhost:{listener.Port}\r\n\r\n");
+
+            // Its own 404, not a loop back to itself.
+            Assert.Equal(404, response.StatusCode);
+            var session = await recorded.Task.WaitAsync(Wait);
+            Assert.Equal(404, session.Response.StatusCode);
+        }
+        finally
+        {
+            listener.Stop();
+        }
+    }
+
     private static string Get(int port, string path = "/") =>
         $"GET http://127.0.0.1:{port}{path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n";
 

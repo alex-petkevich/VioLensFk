@@ -20,7 +20,9 @@ internal sealed record ExchangeServices(
     IExtensionSessionHost? SessionHost,
     InterceptingProxyListener.UpstreamWebProxy ProxyUrl,
     long MaxCapturedBodyBytes,
-    Func<ScriptTarget, IUpstream>? CreateRedirectUpstream = null);
+    Func<ScriptTarget, IUpstream>? CreateRedirectUpstream = null,
+    Func<string, int, bool>? IsProxyItself = null,
+    Func<byte[]>? RootCertificateDer = null);
 
 /// <summary>How an exchange ended, and what the connection does next.</summary>
 internal enum ExchangeEnd
@@ -261,6 +263,11 @@ internal sealed class ExchangePipeline(ExchangeServices services)
                     upstream.RouteFrom(request);
                 }
 
+                if (IsProxyItself(scheme, upstream))
+                {
+                    return await AnswerAsProxyItselfAsync(client, upstream, request, scheme, startedAt, timing, cancellationToken);
+                }
+
                 if (!await TryConnectAsync(client, upstream, request, scheme, startedAt, timing, cancellationToken))
                 {
                     return ExchangeResult.CloseConnection;
@@ -274,6 +281,13 @@ internal sealed class ExchangePipeline(ExchangeServices services)
         else
         {
             upstream.RouteFrom(outgoingPreamble);
+            if (IsProxyItself(scheme, upstream))
+            {
+                var body = await client.ReadRequestBodyAsync(outgoingPreamble, cancellationToken);
+                return await AnswerAsProxyItselfAsync(
+                    client, upstream, outgoingPreamble with { Body = body }, scheme, startedAt, timing, cancellationToken);
+            }
+
             if (!await TryConnectAsync(client, upstream, outgoingPreamble, scheme, startedAt, timing, cancellationToken))
             {
                 return ExchangeResult.CloseConnection;
@@ -412,6 +426,38 @@ internal sealed class ExchangePipeline(ExchangeServices services)
             $"({request.Body.Length} B req, {response.Body.Length} B resp)");
 
         return new ExchangeResult(ExchangeEnd.Forwarded, request, responsePreamble, response, responseHasNoBody, webSocket);
+    }
+
+    /// <summary>
+    /// True when a plain-HTTP request would go to VioLens's own listener: one
+    /// sent straight to it (as to a reverse proxy) that no rule sent
+    /// elsewhere. Forwarding it would only loop back here.
+    /// </summary>
+    private bool IsProxyItself(string scheme, IUpstream upstream) =>
+        string.Equals(scheme, "http", StringComparison.OrdinalIgnoreCase) &&
+        services.IsProxyItself?.Invoke(upstream.TargetHost, upstream.TargetPort) == true;
+
+    /// <summary>Answers a request for VioLens itself with its home page or root certificate (see <see cref="ProxyHomePage"/>), and records it.</summary>
+    private async Task<ExchangeResult> AnswerAsProxyItselfAsync(
+        IClientExchange client,
+        IUpstream upstream,
+        CapturedRequest request,
+        string scheme,
+        DateTimeOffset startedAt,
+        SessionTimingRecorder timing,
+        CancellationToken cancellationToken)
+    {
+        var answer = InVersionOf(request, ProxyHomePage.Build(request.Target, services.RootCertificateDer?.Invoke() ?? []));
+        await client.WriteResponseAsync(answer, cancellationToken);
+        timing.Done();
+        var session = services.SessionStore.Add(
+            upstream.TargetHost, startedAt, request, answer, flags: null, scheme, timing.Build(answeredLocally: true));
+        ProxyEngine.Log("session",
+            $"#{session.Id} {answer.StatusCode} {request.Method} {scheme}://{upstream.TargetHost}:{upstream.TargetPort}{request.Target} " +
+            $"(answered by {ProxyEngine.Identity.ProductName} itself: no rule sent it to a server)");
+
+        // The home page's responses say Connection: close.
+        return ExchangeResult.CloseConnection;
     }
 
     private static bool IsSameTarget(ScriptTarget target, string scheme, IUpstream upstream) =>
