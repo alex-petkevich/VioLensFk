@@ -144,19 +144,14 @@
         <MenuItem Header="Co_mpare Sessions" Click="CompareSessionsMenuItem_Click" HotKey="Ctrl+W" InputGesture="Ctrl+W" />
       </MenuItem>
 
-      <!-- The loaded script's RulesOption/RulesString entries, as one flat list
-           ("Submenu: Option") rather than nested submenus. Greyed out when empty,
-           since an empty ItemsSource menu otherwise looks broken. -->
+      <!-- The loaded script's RulesOption/RulesString entries, laid out as in
+           Fiddler: submenus, radio choices and separators, in the script's
+           order. Filled in by MainWindow.axaml.cs. Greyed out when empty,
+           since an empty menu otherwise looks broken. -->
       <MenuItem Header="_Rules"
-                ItemsSource="{Binding RulesMenuEntries}"
+                x:Name="RulesMenu"
                 IsEnabled="{Binding HasRulesMenuEntries}"
-                ToolTip.Tip="Populated from [RulesOption]/[RulesString] attributes in the currently-loaded FiddlerScript file (Tools -&gt; FiddlerScript to load one). Empty/disabled when no script is loaded, or the loaded script declares none -- see the FiddlerScript Compatibility Design doc's 'Phase B/C/D' section.">
-        <MenuItem.ItemTemplate>
-          <DataTemplate x:DataType="vm:RulesMenuEntryViewModel">
-            <MenuItem Header="{Binding Header}" ToggleType="CheckBox" IsChecked="{Binding IsChecked, Mode=TwoWay}" />
-          </DataTemplate>
-        </MenuItem.ItemTemplate>
-      </MenuItem>
+                ToolTip.Tip="Populated from [RulesOption]/[RulesString] attributes in the currently-loaded FiddlerScript file (Tools -&gt; FiddlerScript to load one). Empty/disabled when no script is loaded, or the loaded script declares none -- see the FiddlerScript Compatibility Design doc's 'Phase B/C/D' section." />
 
       <!-- Panel toggles. Script ToolsActions are buttons in the FiddlerScript
            panel, where they're easier to find. -->

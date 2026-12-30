@@ -213,6 +213,7 @@ public partial class MainWindow : Window
             _viewModel.QuickExecSelectionRequested += SelectQuickExecMatches;
             ApplyPlacement(_viewModel);
             ApplyLayout();
+            RefreshRulesMenu();
             RefreshScriptColumns();
             AddExtensionTabs(_viewModel);
             AttachExtensionMenusAndColumns();
@@ -350,6 +351,10 @@ public partial class MainWindow : Window
         else if (e.PropertyName == nameof(MainWindowViewModel.UseColumnLayout))
         {
             ApplyLayout();
+        }
+        else if (e.PropertyName == nameof(MainWindowViewModel.RulesMenuItems))
+        {
+            RefreshRulesMenu();
         }
         else if (e.PropertyName == nameof(MainWindowViewModel.SelectedSessionRow) &&
                  _viewModel?.SelectedSessionRow is { IsFindMatch: true } match)
@@ -772,6 +777,52 @@ public partial class MainWindow : Window
         foreach (var item in BuildColumnMenuItems())
         {
             ColumnsMenu.Items.Add(item);
+        }
+    }
+
+    /// <summary>Rebuilds the Rules menu from the loaded script (see <see cref="MainWindowViewModel.RulesMenuItems"/>).</summary>
+    private void RefreshRulesMenu()
+    {
+        RulesMenu.Items.Clear();
+        if (_viewModel is null)
+        {
+            return;
+        }
+
+        foreach (var item in _viewModel.RulesMenuItems)
+        {
+            RulesMenu.Items.Add(BuildRulesMenuControl(item));
+        }
+    }
+
+    private static Control BuildRulesMenuControl(object item)
+    {
+        switch (item)
+        {
+            case RulesMenuEntryViewModel entry:
+                var menuItem = new MenuItem
+                {
+                    Header = entry.Header,
+                    ToggleType = entry.IsRadio ? MenuItemToggleType.Radio : MenuItemToggleType.CheckBox,
+                };
+                menuItem.Bind(MenuItem.IsCheckedProperty, new Binding(nameof(RulesMenuEntryViewModel.IsChecked))
+                {
+                    Source = entry,
+                    Mode = BindingMode.TwoWay,
+                });
+                return menuItem;
+
+            case RulesSubmenuViewModel submenu:
+                var parent = new MenuItem { Header = submenu.Header };
+                foreach (var child in submenu.Children)
+                {
+                    parent.Items.Add(BuildRulesMenuControl(child));
+                }
+
+                return parent;
+
+            default:
+                return new Separator();
         }
     }
 

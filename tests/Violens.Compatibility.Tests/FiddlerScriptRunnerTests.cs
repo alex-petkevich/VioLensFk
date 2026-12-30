@@ -356,7 +356,7 @@ public class FiddlerScriptRunnerTests
     }
 
     [Fact]
-    public void GetRulesStringValue_OfANullField_ReturnsEmptyInsteadOfThrowing()
+    public void GetRulesStringValue_OfANullField_ReturnsNullInsteadOfThrowing()
     {
         // Fiddler's stock CustomRules.js declares its User-Agents field this way.
         const string script = """
@@ -368,7 +368,11 @@ public class FiddlerScriptRunnerTests
             """;
         var runner = LoadedRunner(script);
 
-        Assert.Equal(string.Empty, runner.GetRulesStringValue("sUA"));
+        Assert.Null(runner.GetRulesStringValue("sUA"));
+        runner.SetRulesStringValue("sUA", "first-value");
+        Assert.Equal("first-value", runner.GetRulesStringValue("sUA"));
+        runner.SetRulesStringValue("sUA", null);
+        Assert.Null(runner.GetRulesStringValue("sUA"));
     }
 
     [Fact]

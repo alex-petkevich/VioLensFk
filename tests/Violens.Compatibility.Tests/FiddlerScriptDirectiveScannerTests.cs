@@ -88,10 +88,39 @@ public class FiddlerScriptDirectiveScannerTests
         var option = Assert.Single(directives.RulesMenuStringOptions);
         Assert.Equal("m_DelayMs", option.FieldName);
         Assert.Equal("&Response Delay", option.SubmenuName);
-        Assert.True(option.IsRadio);
+        Assert.True(option.ShowDisabledOption);
         Assert.Equal(3, option.Choices.Count);
         Assert.Equal(["None", "One Second", "Five Seconds"], option.Choices.Select(c => c.Name));
         Assert.Equal(["0", "1000", "5000"], option.Choices.Select(c => c.Value));
+    }
+
+    [Fact]
+    public void RulesDirectivesRecordSourceOrderSeparatorsAndTheDisabledFlag()
+    {
+        const string script = """
+            class Handlers {
+                [RulesOption("First", "Group", false, true)]
+                public static var m_First: boolean = false;
+
+                [RulesString("Choices")]
+                [RulesStringValue(0, "One", "1")]
+                public static var m_Choice: String = null;
+
+                [RulesOption("Last")]
+                public static var m_Last: boolean = false;
+            }
+            """;
+
+        var directives = FiddlerScriptDirectiveScanner.Scan(script);
+
+        var first = directives.RulesMenuOptions.Single(o => o.FieldName == "m_First");
+        var last = directives.RulesMenuOptions.Single(o => o.FieldName == "m_Last");
+        var choice = Assert.Single(directives.RulesMenuStringOptions);
+        Assert.True(first.SeparatorAfter);
+        Assert.False(last.SeparatorAfter);
+        Assert.False(choice.ShowDisabledOption);
+        Assert.True(first.SourcePosition < choice.SourcePosition);
+        Assert.True(choice.SourcePosition < last.SourcePosition);
     }
 
     [Fact]

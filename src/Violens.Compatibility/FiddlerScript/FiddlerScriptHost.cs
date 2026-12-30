@@ -122,15 +122,15 @@ public sealed class FiddlerScriptHost
     /// <summary>Sets a <see cref="RulesMenuOption"/>'s field on the running script.</summary>
     public void SetRulesOptionValue(string fieldName, bool value) => AssignField(fieldName, value);
 
-    /// <summary>Same as <see cref="GetRulesOptionValue"/>, for a <see cref="RulesMenuStringOption"/>'s <c>String</c> field. A <c>null</c> field (Fiddler's own <c>sUA</c> starts that way) reads as <see cref="string.Empty"/>.</summary>
-    public string GetRulesStringValue(string fieldName)
+    /// <summary>Same as <see cref="GetRulesOptionValue"/>, for a <see cref="RulesMenuStringOption"/>'s <c>String</c> field. Null when the field is (Fiddler's own <c>sUA</c> starts that way, meaning "Disabled").</summary>
+    public string? GetRulesStringValue(string fieldName)
     {
         var value = EvaluateField(fieldName);
-        return value.IsNull() || value.IsUndefined() ? string.Empty : TypeConverter.ToString(value);
+        return value.IsNull() || value.IsUndefined() ? null : TypeConverter.ToString(value);
     }
 
-    /// <summary>Same as <see cref="SetRulesOptionValue"/>, for a <see cref="RulesMenuStringOption"/>'s <c>String</c> field -- <paramref name="value"/> is expected to be one of that option's own <see cref="RulesStringChoice.Value"/>s, though nothing here enforces that; the desktop UI only ever offers the declared choices.</summary>
-    public void SetRulesStringValue(string fieldName, string value) => AssignField(fieldName, value);
+    /// <summary>Same as <see cref="SetRulesOptionValue"/>, for a <see cref="RulesMenuStringOption"/>'s <c>String</c> field: one of its <see cref="RulesStringChoice.Value"/>s, or <see langword="null"/> for its "Disabled" choice.</summary>
+    public void SetRulesStringValue(string fieldName, string? value) => AssignField(fieldName, value is null ? JsValue.Null : value);
 
     /// <summary>
     /// Calls a <c>ContextAction</c> method with the sessions as one array, as

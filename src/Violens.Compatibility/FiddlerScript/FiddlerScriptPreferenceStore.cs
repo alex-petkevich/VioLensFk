@@ -26,10 +26,17 @@ public sealed class FiddlerScriptPreferenceStore
     /// <summary>The saved value, or null if there isn't one.</summary>
     public string? Get(string prefName) => _values.GetValueOrDefault(prefName);
 
-    /// <summary>Saves the value straight away, rather than when the script unloads as Fiddler does.</summary>
-    public void Set(string prefName, string value)
+    /// <summary>Saves the value straight away, rather than when the script unloads as Fiddler does. Null forgets it.</summary>
+    public void Set(string prefName, string? value)
     {
-        _values[prefName] = value;
+        if (value is null)
+        {
+            _values.Remove(prefName);
+        }
+        else
+        {
+            _values[prefName] = value;
+        }
 
         if (!IsEphemeral(prefName))
         {

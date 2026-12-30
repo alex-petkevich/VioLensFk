@@ -203,14 +203,19 @@ describe (`GetRulesOptionValue`, `SetRulesOptionValue`,
 `InvokeToolsAction`, `ComputeUIColumnValue`), and each method refuses a
 field or method name that the scanner didn't find.
 
-**The Rules menu** is rebuilt from `MainWindowViewModel.RulesMenuEntries`
-whenever a script loads. It's one flat list rather than nested submenus: a
-flat `ItemsSource` is a well-tested Avalonia pattern, and a recursive menu
-template wasn't something that could be tested at the time. An option in a
-submenu is labelled "Submenu: Option" instead. Picking a radio option
-(`IsRadio`, sharing a `SubmenuName`) or a `RulesString` choice clears the
-other options' script fields as well as their check marks, so the script
-never has two options of a group set at once.
+**The Rules menu** is rebuilt from `MainWindowViewModel.RulesMenuItems`
+whenever a script loads, laid out as in Fiddler: options and submenus in
+the order the script declares them (`SourcePosition`), options sharing a
+`SubmenuName` gathered into one submenu, a separator after an option whose
+fourth argument is true, and Fiddler's `&` access keys turned into
+Avalonia's `_`. `MainWindow.axaml.cs` builds the `MenuItem`s in code,
+since a recursive template of mixed check, radio and separator items
+isn't practical. A `RulesString` is a submenu of radio choices, led by
+"Disabled" (which sets the field to `null`) when its second argument is
+true. Picking a radio option (`IsRadio`, sharing a `SubmenuName`) or a
+`RulesString` choice clears the other options' script fields as well as
+their check marks, so the script never has two options of a group set at
+once.
 
 **`BindPref`** values are kept by `FiddlerScriptPreferenceStore` in
 `fiddlerscript-prefs.json` in VioLens's data folder. Fiddler loads them
@@ -248,7 +253,6 @@ bound), each bound to `ScriptColumns[Title]`. `DisplayOrder` and
 built-in ones, in the order the script declares them.
 
 **Not done:**
-- Nested Rules submenus (shown as "Submenu: Option").
 - Saving later changes to a `BindPref`-only field.
 - Context actions on several selected sessions.
 - Writing a context action's edits back to the session.

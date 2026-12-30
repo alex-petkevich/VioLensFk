@@ -754,8 +754,10 @@ Besides the request and response hooks, a loaded script can add to the
 app in these places:
 
 - **Rules menu** (in the menu bar): filled from the rule options and
-  choices the script declares. It's empty and grayed out when no script is
-  loaded or the script declares none; hover over it to see why.
+  choices the script declares, laid out as in Fiddler, with the script's
+  submenus (such as User-Agents and Performance) and radio choices. It's
+  empty and grayed out when no script is loaded or the script declares
+  none; hover over it to see why.
 - **Script Actions** (a row of buttons in the FiddlerScript panel, below
   Load and Reload): one button per action the script declares. The row
   only appears once the script declares at least one.

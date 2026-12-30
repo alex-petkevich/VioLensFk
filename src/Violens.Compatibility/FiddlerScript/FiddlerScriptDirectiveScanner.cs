@@ -55,6 +55,7 @@ public static class FiddlerScriptDirectiveScanner
                 ScanFieldAttributes(
                     stack.Groups["field"].Value,
                     stack.Groups["type"].Success ? stack.Groups["type"].Value : null,
+                    stack.Index,
                     attributes, rulesOptions, rulesStrings, bindPrefs);
             }
             else if (stack.Groups["method"].Success)
@@ -69,6 +70,7 @@ public static class FiddlerScriptDirectiveScanner
     private static void ScanFieldAttributes(
         string fieldName,
         string? fieldType,
+        int sourcePosition,
         List<(string Name, List<string> Args)> attributes,
         List<RulesMenuOption> rulesOptions,
         List<RulesMenuStringOption> rulesStrings,
@@ -79,22 +81,25 @@ public static class FiddlerScriptDirectiveScanner
         {
             var submenu = rulesOption.Args.Count >= 2 ? rulesOption.Args[1] : null;
             var isRadio = rulesOption.Args.Count >= 3 && IsTrue(rulesOption.Args[2]);
-            rulesOptions.Add(new RulesMenuOption(fieldName, rulesOption.Args[0], submenu, isRadio));
+            rulesOptions.Add(new RulesMenuOption(fieldName, rulesOption.Args[0], submenu, isRadio)
+            {
+                SeparatorAfter = rulesOption.Args.Count >= 4 && IsTrue(rulesOption.Args[3]),
+                SourcePosition = sourcePosition,
+            });
         }
 
         var rulesString = attributes.FirstOrDefault(a => a.Name == "RulesString");
         if (rulesString.Name is not null && rulesString.Args.Count >= 1)
         {
-            // Telerik's own documented example always passes true for the
-            // (optional) second argument -- defaulting to radio-exclusive
-            // when it's omitted, rather than to independent checkboxes,
-            // matches every real sample found while scoping this.
-            var isRadio = rulesString.Args.Count < 2 || IsTrue(rulesString.Args[1]);
+            var showDisabled = rulesString.Args.Count >= 2 && IsTrue(rulesString.Args[1]);
             var choices = attributes
                 .Where(a => a.Name == "RulesStringValue" && a.Args.Count >= 3)
                 .Select(a => new RulesStringChoice(a.Args[1], a.Args[2]))
                 .ToList();
-            rulesStrings.Add(new RulesMenuStringOption(fieldName, rulesString.Args[0], isRadio, choices));
+            rulesStrings.Add(new RulesMenuStringOption(fieldName, rulesString.Args[0], showDisabled, choices)
+            {
+                SourcePosition = sourcePosition,
+            });
         }
 
         var bindPref = attributes.FirstOrDefault(a => a.Name == "BindPref");

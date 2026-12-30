@@ -170,11 +170,11 @@ public sealed class FiddlerScriptRunner : IScriptRunner
         }
     }
 
-    /// <summary>See <see cref="FiddlerScriptHost.GetRulesStringValue"/>. Returns <see cref="string.Empty"/> when nothing is loaded -- same reasoning as <see cref="GetRulesOptionValue"/>.</summary>
-    public string GetRulesStringValue(string fieldName) => _host?.GetRulesStringValue(fieldName) ?? string.Empty;
+    /// <summary>See <see cref="FiddlerScriptHost.GetRulesStringValue"/>. Null when nothing is loaded, too.</summary>
+    public string? GetRulesStringValue(string fieldName) => _host?.GetRulesStringValue(fieldName);
 
-    /// <summary>Sets a Rules string choice, and saves it if the field has <c>[BindPref]</c>.</summary>
-    public void SetRulesStringValue(string fieldName, string value)
+    /// <summary>Sets a Rules string choice (null for "Disabled"), and saves it if the field has <c>[BindPref]</c>.</summary>
+    public void SetRulesStringValue(string fieldName, string? value)
     {
         if (_host is null)
         {
@@ -305,7 +305,7 @@ public sealed class FiddlerScriptRunner : IScriptRunner
         }
     }
 
-    private void PersistIfBound(string fieldName, string value)
+    private void PersistIfBound(string fieldName, string? value)
     {
         var binding = Directives.BindPrefBindings.FirstOrDefault(b => b.FieldName == fieldName);
         if (binding is not null)

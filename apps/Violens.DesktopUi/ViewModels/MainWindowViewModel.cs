@@ -543,14 +543,19 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
     }
 
-    /// <summary>The Rules menu, rebuilt whenever a script loads.</summary>
-    public ObservableCollection<RulesMenuEntryViewModel> RulesMenuEntries { get; } = [];
+    /// <summary>
+    /// The Rules menu, rebuilt whenever a script loads, as Fiddler lays it
+    /// out: <see cref="RulesMenuEntryViewModel"/>s, <see cref="RulesSubmenuViewModel"/>s
+    /// and <see cref="RulesMenuSeparator"/>s in the order the script declares
+    /// them. Replaced as a whole, so watch for its property change.
+    /// </summary>
+    public IReadOnlyList<object> RulesMenuItems { get; private set; } = [];
 
     /// <summary>
     /// Lets the Rules menu grey out when empty. Raised by hand in
     /// <see cref="RefreshScriptMenus"/>.
     /// </summary>
-    public bool HasRulesMenuEntries => RulesMenuEntries.Count > 0;
+    public bool HasRulesMenuEntries => RulesMenuItems.Count > 0;
 
     /// <summary>
     /// The script's <c>ToolsAction</c>s, shown as buttons in the FiddlerScript
@@ -1274,12 +1279,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     /// <summary>Rebuilds the script menus from scratch; reloads are rare, so no diffing.</summary>
     private void RefreshScriptMenus()
     {
-        RulesMenuEntries.Clear();
-        foreach (var entry in BuildRulesMenuEntries())
-        {
-            RulesMenuEntries.Add(entry);
-        }
-
+        RulesMenuItems = BuildRulesMenuItems();
+        RaisePropertyChanged(nameof(RulesMenuItems));
         RaisePropertyChanged(nameof(HasRulesMenuEntries));
 
         ToolsMenuEntries.Clear();
@@ -1309,90 +1310,131 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// One entry per Rules option and string choice. Radio groups and string
-    /// choices update their siblings' script fields, not just the checkmarks.
+    /// The Rules menu as Fiddler lays it out: options and submenus in the
+    /// order the script declares them, with options sharing a submenu name
+    /// gathered into one submenu. Radio groups and string choices update
+    /// their siblings' script fields, not just the checkmarks.
     /// </summary>
-    private List<RulesMenuEntryViewModel> BuildRulesMenuEntries()
+    private List<object> BuildRulesMenuItems()
     {
-        var entries = new List<RulesMenuEntryViewModel>();
-        var radioGroups = new Dictionary<string, List<(RulesMenuOption Option, RulesMenuEntryViewModel Entry)>>();
+        var directives = _fiddlerScriptRunner.Directives;
+        var items = new List<object>();
+        var submenus = new Dictionary<string, RulesSubmenuViewModel>(StringComparer.Ordinal);
+        var radioGroups = new Dictionary<string, List<(RulesMenuOption Option, RulesMenuEntryViewModel Entry)>>(StringComparer.Ordinal);
 
-        foreach (var option in _fiddlerScriptRunner.Directives.RulesMenuOptions)
+        List<object> Target(string? submenuName)
         {
-            var header = option.SubmenuName is null ? option.MenuText : $"{option.SubmenuName}: {option.MenuText}";
-            var initial = _fiddlerScriptRunner.GetRulesOptionValue(option.FieldName);
-
-            List<(RulesMenuOption Option, RulesMenuEntryViewModel Entry)>? group = null;
-            if (option.IsRadio && option.SubmenuName is not null)
+            if (submenuName is null)
             {
-                if (!radioGroups.TryGetValue(option.SubmenuName, out group))
-                {
-                    group = [];
-                    radioGroups[option.SubmenuName] = group;
-                }
+                return items;
             }
 
-            var entry = new RulesMenuEntryViewModel(header, initial, isChecked =>
+            if (!submenus.TryGetValue(submenuName, out var submenu))
             {
-                _fiddlerScriptRunner.SetRulesOptionValue(option.FieldName, isChecked);
+                submenu = new RulesSubmenuViewModel(FiddlerAccessKeys.ToAvalonia(submenuName));
+                submenus[submenuName] = submenu;
+                items.Add(submenu);
+            }
 
-                // Clear the siblings' fields too, so only one stays true in the script.
-                if (isChecked && group is not null)
-                {
-                    foreach (var (siblingOption, siblingEntry) in group)
-                    {
-                        if (!string.Equals(siblingOption.FieldName, option.FieldName, StringComparison.Ordinal))
-                        {
-                            _fiddlerScriptRunner.SetRulesOptionValue(siblingOption.FieldName, false);
-                            siblingEntry.SetCheckedWithoutNotifying(false);
-                        }
-                    }
-                }
-            });
-
-            entries.Add(entry);
-            group?.Add((option, entry));
+            return submenu.Children;
         }
 
-        foreach (var stringOption in _fiddlerScriptRunner.Directives.RulesMenuStringOptions)
+        var declarations = directives.RulesMenuOptions.Select(o => (Position: o.SourcePosition, Declaration: (object)o))
+            .Concat(directives.RulesMenuStringOptions.Select(s => (Position: s.SourcePosition, Declaration: (object)s)))
+            .OrderBy(d => d.Position);
+
+        foreach (var (_, declaration) in declarations)
         {
-            var currentValue = _fiddlerScriptRunner.GetRulesStringValue(stringOption.FieldName);
-            var group = new List<RulesMenuEntryViewModel>();
-
-            foreach (var choice in stringOption.Choices)
+            if (declaration is RulesMenuOption option)
             {
-                var header = $"{stringOption.SubmenuName}: {choice.Name}";
-                var initial = string.Equals(currentValue, choice.Value, StringComparison.Ordinal);
-
-                RulesMenuEntryViewModel? entry = null;
-                entry = new RulesMenuEntryViewModel(header, initial, isChecked =>
+                var target = Target(option.SubmenuName);
+                target.Add(BuildRulesOptionEntry(option, radioGroups));
+                if (option.SeparatorAfter)
                 {
-                    if (!isChecked)
-                    {
-                        // Unchecking a choice isn't meaningful; picking another one is. Keep
-                        // this one checked.
-                        entry!.SetCheckedWithoutNotifying(true);
-                        return;
-                    }
-
-                    _fiddlerScriptRunner.SetRulesStringValue(stringOption.FieldName, choice.Value);
-                    foreach (var sibling in group)
-                    {
-                        if (!ReferenceEquals(sibling, entry))
-                        {
-                            sibling.SetCheckedWithoutNotifying(false);
-                        }
-                    }
-                });
-
-                entries.Add(entry);
-                group.Add(entry);
+                    target.Add(RulesMenuSeparator.Instance);
+                }
+            }
+            else if (declaration is RulesMenuStringOption stringOption)
+            {
+                Target(stringOption.SubmenuName).AddRange(BuildRulesStringChoices(stringOption));
             }
         }
 
-        return entries;
+        return items;
     }
 
+    private RulesMenuEntryViewModel BuildRulesOptionEntry(
+        RulesMenuOption option,
+        Dictionary<string, List<(RulesMenuOption Option, RulesMenuEntryViewModel Entry)>> radioGroups)
+    {
+        var initial = _fiddlerScriptRunner.GetRulesOptionValue(option.FieldName);
+
+        List<(RulesMenuOption Option, RulesMenuEntryViewModel Entry)>? group = null;
+        if (option.IsRadio && option.SubmenuName is not null && !radioGroups.TryGetValue(option.SubmenuName, out group))
+        {
+            group = [];
+            radioGroups[option.SubmenuName] = group;
+        }
+
+        var entry = new RulesMenuEntryViewModel(FiddlerAccessKeys.ToAvalonia(option.MenuText), initial, isChecked =>
+        {
+            _fiddlerScriptRunner.SetRulesOptionValue(option.FieldName, isChecked);
+
+            // Clear the siblings' fields too, so only one stays true in the script.
+            if (isChecked && group is not null)
+            {
+                foreach (var (siblingOption, siblingEntry) in group)
+                {
+                    if (!string.Equals(siblingOption.FieldName, option.FieldName, StringComparison.Ordinal))
+                    {
+                        _fiddlerScriptRunner.SetRulesOptionValue(siblingOption.FieldName, false);
+                        siblingEntry.SetCheckedWithoutNotifying(false);
+                    }
+                }
+            }
+        }, isRadio: group is not null);
+
+        group?.Add((option, entry));
+        return entry;
+    }
+
+    /// <summary>One radio entry per choice, after "Disabled" (sets the field to null) if the script asks for it.</summary>
+    private List<RulesMenuEntryViewModel> BuildRulesStringChoices(RulesMenuStringOption stringOption)
+    {
+        var currentValue = _fiddlerScriptRunner.GetRulesStringValue(stringOption.FieldName);
+        var choices = stringOption.Choices.Select(c => (Name: FiddlerAccessKeys.ToAvalonia(c.Name), Value: (string?)c.Value));
+        if (stringOption.ShowDisabledOption)
+        {
+            choices = choices.Prepend(("Disabled", null));
+        }
+
+        var group = new List<RulesMenuEntryViewModel>();
+        foreach (var (name, value) in choices)
+        {
+            RulesMenuEntryViewModel? entry = null;
+            entry = new RulesMenuEntryViewModel(name, string.Equals(currentValue, value, StringComparison.Ordinal), isChecked =>
+            {
+                // Picking another choice unchecks this one; there's nothing to do for that.
+                if (!isChecked)
+                {
+                    return;
+                }
+
+                _fiddlerScriptRunner.SetRulesStringValue(stringOption.FieldName, value);
+                foreach (var sibling in group)
+                {
+                    if (!ReferenceEquals(sibling, entry))
+                    {
+                        sibling.SetCheckedWithoutNotifying(false);
+                    }
+                }
+            }, isRadio: true);
+
+            group.Add(entry);
+        }
+
+        return group;
+    }
     private int LoadedExtensionCount =>
         _extensionHost.AutoTampers.Count
         + _extensionHost.RequestInspectors.Count
