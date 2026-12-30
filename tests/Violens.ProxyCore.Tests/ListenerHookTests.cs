@@ -199,6 +199,33 @@ public class ListenerHookTests
         }
     }
 
+    [Fact]
+    public async Task AScriptRedirectSendsTheRequestToTheNewServer()
+    {
+        using var root = NewRoot();
+        await using var original = UpstreamProxyTests.FakeProxy.Start("HTTP/1.1 200 OK\r\nContent-Length: 8\r\n\r\noriginal");
+        await using var redirected = UpstreamProxyTests.FakeProxy.Start("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nredirected");
+        var (store, recorded) = RecordingStore();
+        var script = new RedirectingScript(new ScriptTarget("http", "127.0.0.1", redirected.Port));
+        var listener = InterceptingProxyListener.StartOnAvailablePort(
+            0, new LeafCertificateProvider(root), store, scriptRunner: script);
+        try
+        {
+            var response = await SendPlainAsync(listener.Port, Get(original.Port, "/flow-server/x"));
+
+            Assert.Equal("redirected", Encoding.ASCII.GetString(response.Body));
+            var head = await redirected.Received.Task.WaitAsync(Wait);
+            Assert.StartsWith("GET /x HTTP/1.1\r\n", head);
+            Assert.False(original.Received.Task.IsCompleted);
+            Assert.Equal(new ScriptTarget("http", "127.0.0.1", original.Port), script.SeenTarget);
+            await recorded.Task.WaitAsync(Wait);
+        }
+        finally
+        {
+            listener.Stop();
+        }
+    }
+
     private static string Get(int port, string path = "/") =>
         $"GET http://127.0.0.1:{port}{path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n";
 
@@ -282,6 +309,32 @@ public class ListenerHookTests
                 }
             }
         }
+    }
+
+    private sealed class RedirectingScript(ScriptTarget redirect) : IScriptRunner
+    {
+        public ScriptTarget? SeenTarget { get; private set; }
+
+        public bool HasOnBeforeRequest => true;
+
+        public bool HasOnBeforeResponse => false;
+
+        public ScriptRequestResult RunOnBeforeRequest(int sessionOrdinal, string hostname, CapturedRequest request) =>
+            throw new InvalidOperationException("The listener should pass the full target.");
+
+        public ScriptRequestResult RunOnBeforeRequest(int sessionOrdinal, ScriptTarget target, CapturedRequest request)
+        {
+            SeenTarget = target;
+            var rewritten = request with
+            {
+                Target = request.Target.Replace("/flow-server", "", StringComparison.Ordinal),
+                Headers = [.. request.Headers.Where(h => h.Name != "Host"), ("Host", $"{redirect.Host}:{redirect.Port}")],
+            };
+            return new ScriptRequestResult(rewritten, redirect);
+        }
+
+        public ScriptResponseResult RunOnBeforeResponse(int sessionOrdinal, string hostname, CapturedRequest request, CapturedResponse response) =>
+            new(response);
     }
 
     private sealed class RecordingExtensions(List<string> calls) : IExtensionAutoTamperHost

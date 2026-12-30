@@ -19,7 +19,8 @@ internal sealed record ExchangeServices(
     IExtensionAutoTamperHost? ExtensionHost,
     IExtensionSessionHost? SessionHost,
     InterceptingProxyListener.UpstreamWebProxy ProxyUrl,
-    long MaxCapturedBodyBytes);
+    long MaxCapturedBodyBytes,
+    Func<ScriptTarget, IUpstream>? CreateRedirectUpstream = null);
 
 /// <summary>How an exchange ended, and what the connection does next.</summary>
 internal enum ExchangeEnd
@@ -46,7 +47,8 @@ internal sealed record ExchangeResult(
     CapturedResponse? ResponsePreamble = null,
     CapturedResponse? Response = null,
     bool ResponseHasNoBody = false,
-    WebSocketLog? WebSocket = null)
+    WebSocketLog? WebSocket = null,
+    IUpstream? RedirectedUpstream = null)
 {
     public static ExchangeResult AnsweredLocally { get; } = new(ExchangeEnd.AnsweredLocally);
 
@@ -75,6 +77,11 @@ internal sealed class ExchangePipeline(ExchangeServices services)
     /// <param name="scheme"><c>https</c> or <c>http</c>.</param>
     /// <param name="startedAt">When the request arrived.</param>
     /// <param name="timing">This exchange's timings; <paramref name="upstream"/> records connecting into it too.</param>
+    /// <returns>
+    /// When a script sent the request to another server and the response
+    /// switched protocols (101), <see cref="ExchangeResult.RedirectedUpstream"/>
+    /// is that server's connection, for the caller to relay on and dispose.
+    /// </returns>
     public async Task<ExchangeResult> RunAsync(
         IClientExchange client,
         IUpstream upstream,
@@ -83,6 +90,41 @@ internal sealed class ExchangePipeline(ExchangeServices services)
         string scheme,
         DateTimeOffset startedAt,
         SessionTimingRecorder timing,
+        CancellationToken cancellationToken)
+    {
+        var redirect = new RedirectSlot();
+        try
+        {
+            var result = await RunCoreAsync(client, upstream, requestPreamble, url, scheme, startedAt, timing, redirect, cancellationToken);
+            if (redirect.Upstream is not null && result.End == ExchangeEnd.Forwarded && result.Response!.StatusCode == 101)
+            {
+                result = result with { RedirectedUpstream = redirect.Upstream };
+                redirect.Upstream = null;
+            }
+
+            return result;
+        }
+        finally
+        {
+            redirect.Upstream?.Dispose();
+        }
+    }
+
+    /// <summary>The upstream a script redirected this exchange to, if any; owned by the exchange.</summary>
+    private sealed class RedirectSlot
+    {
+        public IUpstream? Upstream { get; set; }
+    }
+
+    private async Task<ExchangeResult> RunCoreAsync(
+        IClientExchange client,
+        IUpstream upstream,
+        CapturedRequest requestPreamble,
+        string url,
+        string scheme,
+        DateTimeOffset startedAt,
+        SessionTimingRecorder timing,
+        RedirectSlot redirect,
         CancellationToken cancellationToken)
     {
         var sessionStore = services.SessionStore;
@@ -173,7 +215,22 @@ internal sealed class ExchangePipeline(ExchangeServices services)
             if (mustBufferRequestForScript)
             {
                 var peekedSessionId = sessionStore.PeekNextId();
-                request = scriptRunner!.RunOnBeforeRequest(peekedSessionId, upstream.TargetHost, request).Request;
+                var scriptResult = scriptRunner!.RunOnBeforeRequest(
+                    peekedSessionId, new ScriptTarget(scheme, upstream.TargetHost, upstream.TargetPort), request);
+                request = scriptResult.Request;
+                if (scriptResult.Redirect is { } target && services.CreateRedirectUpstream is { } createRedirectUpstream &&
+                    !IsSameTarget(target, scheme, upstream))
+                {
+                    // FiddlerScript's oSession.host / fullUrl / x-overridehost:
+                    // this exchange goes to another server, on a connection of
+                    // its own.
+                    ProxyEngine.Log("script",
+                        $"{scheme}://{upstream.TargetHost}:{upstream.TargetPort}{request.Target} redirected to {target.Scheme}://{target.Host}:{target.Port}");
+                    redirect.Upstream = createRedirectUpstream(target);
+                    redirect.Upstream.Timing = timing;
+                    upstream = redirect.Upstream;
+                    scheme = target.Scheme;
+                }
             }
 
             if (mustBufferRequestForExtensions)
@@ -197,7 +254,13 @@ internal sealed class ExchangePipeline(ExchangeServices services)
                 var requestPauseStart = SessionTimingRecorder.Now();
                 request = await breakpointManager.ApplyRequestBreakpointAsync(upstream.TargetHost, request, cancellationToken);
                 timing.AddPause(requestPauseStart, SessionTimingRecorder.Now());
-                upstream.RouteFrom(request);
+                if (redirect.Upstream is null)
+                {
+                    // A redirected exchange keeps the server the script chose,
+                    // even when its Host header names another (x-overridehost).
+                    upstream.RouteFrom(request);
+                }
+
                 if (!await TryConnectAsync(client, upstream, request, scheme, startedAt, timing, cancellationToken))
                 {
                     return ExchangeResult.CloseConnection;
@@ -350,6 +413,11 @@ internal sealed class ExchangePipeline(ExchangeServices services)
 
         return new ExchangeResult(ExchangeEnd.Forwarded, request, responsePreamble, response, responseHasNoBody, webSocket);
     }
+
+    private static bool IsSameTarget(ScriptTarget target, string scheme, IUpstream upstream) =>
+        string.Equals(target.Scheme, scheme, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(target.Host, upstream.TargetHost, StringComparison.OrdinalIgnoreCase) &&
+        target.Port == upstream.TargetPort;
 
     /// <summary>
     /// Opens the server connection, or answers 502 Bad Gateway, records it,

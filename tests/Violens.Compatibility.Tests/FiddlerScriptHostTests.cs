@@ -134,6 +134,58 @@ public class FiddlerScriptHostTests
     }
 
     [Fact]
+    public void AScriptInFiddlersBracketlessAttributeStyleLoadsAndReadsFieldsByBareName()
+    {
+        const string script = """
+            class Handlers {
+                /*
+                  public static BindUIColumn("Commented", 60)
+                  function CommentedColumn(oS: Session): String { return ""; }
+                */
+                public static RulesOption("&Tag Requests")
+                BindPref("violens.test.tag")
+                var m_Tag: boolean = true;
+
+                RulesString("&Agents", true)
+                RulesStringValue(0, "Old (Win95; I)", "Agent/1.0 (Win95; I)")
+                public static var sUA: String = "Agent/1.0 (Win95; I)";
+
+                static var hits: int = 0;
+
+                public static ToolsAction("Reset Hits")
+                function DoReset() {
+                    hits = 0;
+                }
+
+                static function OnBeforeRequest(oSession: Session) {
+                    var label: String = "x";
+                    if (m_Tag) {
+                        hits++;
+                        oSession["ui-customcolumn"] = sUA + " #" + hits;
+                    }
+                }
+            }
+            """;
+        var host = new FiddlerScriptHost(script);
+        var exchange = Exchange.ForRequest(1, "api.example.com", SampleRequest());
+
+        host.InvokeOnBeforeRequest(exchange);
+
+        Assert.Equal("Agent/1.0 (Win95; I) #1", exchange["ui-customcolumn"]);
+        Assert.Equal("m_Tag", Assert.Single(host.Directives.RulesMenuOptions).FieldName);
+        Assert.Equal("sUA", Assert.Single(host.Directives.RulesMenuStringOptions).FieldName);
+        Assert.Equal("DoReset", Assert.Single(host.Directives.ToolsActions).MethodName);
+        Assert.Empty(host.Directives.UIColumns);
+
+        host.SetRulesOptionValue("m_Tag", false);
+        host.InvokeToolsAction("DoReset");
+        var second = Exchange.ForRequest(2, "api.example.com", SampleRequest());
+        host.InvokeOnBeforeRequest(second);
+
+        Assert.Null(second["ui-customcolumn"]);
+    }
+
+    [Fact]
     public void AScriptUsingClrInteropCanConstructAStringBuilder()
     {
         const string script = """

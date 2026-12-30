@@ -189,20 +189,18 @@ public class FiddlerScriptDirectiveScannerTests
     }
 
     [Fact]
-    public void AnAttributeNotImmediatelyAboveADeclarationIsNotScanned()
+    public void ACommentBetweenAnAttributeAndItsDeclarationIsIgnored()
     {
-        // A comment between the attribute and its declaration isn't supported
-        // (see the scanner's remarks): no menu entry, but the script still loads.
         const string script = """
             class Handlers {
                 [RulesOption("Spoof &Example Header")]
-                // A comment landing here breaks the scan.
+                // A comment landing here doesn't break the scan.
                 public static var m_SpoofExample: boolean = false;
             }
             """;
 
         var directives = FiddlerScriptDirectiveScanner.Scan(script);
 
-        Assert.Empty(directives.RulesMenuOptions);
+        Assert.Equal("m_SpoofExample", Assert.Single(directives.RulesMenuOptions).FieldName);
     }
 }

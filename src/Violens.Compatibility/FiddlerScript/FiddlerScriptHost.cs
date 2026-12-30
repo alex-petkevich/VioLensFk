@@ -22,6 +22,53 @@ public sealed class FiddlerScriptHost
 
     private readonly Engine _engine;
 
+    // In JScript.NET a string is a System.String, so scripts call .NET's
+    // methods on it (oSession.url.Replace("a/", "")); in Jint it's a JS
+    // string. These add the common ones, with .NET's semantics (Replace
+    // replaces every occurrence, ordinally).
+    private const string DotNetStringMethods = """
+        (function () {
+            function def(name, fn) {
+                if (!(name in String.prototype)) {
+                    Object.defineProperty(String.prototype, name, { value: fn, writable: true, configurable: true });
+                }
+            }
+            def('Replace', function (oldValue, newValue) {
+                var s = String(this), o = String(oldValue);
+                return o.length === 0 ? s : s.split(o).join(newValue == null ? '' : String(newValue));
+            });
+            def('ToLower', function () { return String(this).toLowerCase(); });
+            def('ToLowerInvariant', function () { return String(this).toLowerCase(); });
+            def('ToUpper', function () { return String(this).toUpperCase(); });
+            def('ToUpperInvariant', function () { return String(this).toUpperCase(); });
+            def('Trim', function () { return String(this).trim(); });
+            def('TrimStart', function () { return String(this).replace(/^\s+/, ''); });
+            def('TrimEnd', function () { return String(this).replace(/\s+$/, ''); });
+            def('StartsWith', function (v) { return String(this).startsWith(String(v)); });
+            def('EndsWith', function (v) { return String(this).endsWith(String(v)); });
+            def('Contains', function (v) { return String(this).indexOf(String(v)) >= 0; });
+            def('IndexOf', function (v, start) { return String(this).indexOf(String(v), start || 0); });
+            def('LastIndexOf', function (v) { return String(this).lastIndexOf(String(v)); });
+            def('Substring', function (start, length) {
+                var s = String(this);
+                return length === undefined ? s.substring(start) : s.substring(start, start + length);
+            });
+            def('Split', function (separator) { return String(this).split(String(separator)); });
+            def('Insert', function (index, value) { var s = String(this); return s.slice(0, index) + String(value) + s.slice(index); });
+            def('Remove', function (index, count) {
+                var s = String(this);
+                return count === undefined ? s.slice(0, index) : s.slice(0, index) + s.slice(index + count);
+            });
+            def('PadLeft', function (width, c) { return String(this).padStart(width, c === undefined ? ' ' : String(c)); });
+            def('PadRight', function (width, c) { return String(this).padEnd(width, c === undefined ? ' ' : String(c)); });
+            def('Equals', function (v) { return String(this) === String(v); });
+            def('ToString', function () { return String(this); });
+            if (!('Length' in String.prototype)) {
+                Object.defineProperty(String.prototype, 'Length', { get: function () { return String(this).length; }, configurable: true });
+            }
+        })();
+        """;
+
     /// <summary>The script's menu and column attributes, found when it loaded.</summary>
     public FiddlerScriptDirectives Directives { get; }
 
@@ -44,6 +91,7 @@ public sealed class FiddlerScriptHost
         var transpiled = FiddlerScriptPreprocessor.Transpile(scriptSource);
         try
         {
+            _engine.Execute(DotNetStringMethods);
             _engine.Execute(transpiled);
         }
         catch (Exception ex)

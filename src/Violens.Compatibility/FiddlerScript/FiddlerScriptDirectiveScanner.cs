@@ -8,28 +8,35 @@ namespace Violens.Compatibility.FiddlerScript;
 /// (<c>RulesOption</c>, <c>RulesString</c>/<c>RulesStringValue</c>,
 /// <c>BindPref</c>, <c>ContextAction</c>, <c>ToolsAction</c>,
 /// <c>BindUIColumn</c>) in a script's raw source, before the preprocessor
-/// strips them. Regex-based: attributes must sit one per line directly
-/// above their declaration, as in every sample checked. Others are ignored,
-/// and the script still runs.
+/// strips them. Regex-based: attributes sit one per line above their
+/// declaration, bracketed or (as in Fiddler's SampleRules.js) not; ones in
+/// comments are ignored. Others are ignored, and the script still runs.
 /// </summary>
 public static class FiddlerScriptDirectiveScanner
 {
+    // Attribute arguments: anything but `]`, or quoted strings.
+    private const string AttributeArguments = @"(?:[^\]""\r\n]|""(?:[^""\\\r\n]|\\.)*"")*";
+
     // One [AttributeName(args)] on its own line, the shape the preprocessor
     // strips.
     private static readonly Regex AttributeLine = new(
-        @"^[ \t]*\[(?<name>\w+)\((?<args>[^\]]*)\)\][ \t]*\r?\n",
+        $@"^[ \t]*\[(?<name>\w+)\((?<args>{AttributeArguments})\)\][ \t]*\r?\n",
         RegexOptions.Multiline | RegexOptions.Compiled);
 
     // A stack of attribute lines followed by the `static var NAME: TYPE` or
     // `static function NAME(` they belong to.
     private static readonly Regex AttributeStackThenDeclaration = new(
-        @"(?<attrs>(?:^[ \t]*\[\w+\([^\]]*\)\][ \t]*\r?\n)+)" +
-        @"^[ \t]*(?:public\s+|private\s+|protected\s+)?static\s+" +
-        @"(?:var\s+(?<field>\w+)\s*:\s*(?<type>[\w.\[\]<>]+)|function\s+(?<method>\w+)\s*\()",
+        $@"(?<attrs>(?:^[ \t]*\[\w+\({AttributeArguments}\)\][ \t]*\r?\n(?:[ \t]*\r?\n)*)+)" +
+        @"^[ \t]*(?:public\s+|private\s+|protected\s+|internal\s+)?static\s+" +
+        @"(?:var\s+(?<field>\w+)\s*(?::\s*(?<type>[\w.\[\]<>]+))?|function\s+(?<method>\w+)\s*\()",
         RegexOptions.Multiline | RegexOptions.Compiled);
 
     public static FiddlerScriptDirectives Scan(string rawSource)
     {
+        // Commented-out samples (SampleRules.js ships several) aren't
+        // directives; bracketless attributes are read like bracketed ones.
+        var source = FiddlerScriptPreprocessor.NormalizeAttributes(FiddlerScriptLexer.StripComments(rawSource));
+
         var rulesOptions = new List<RulesMenuOption>();
         var rulesStrings = new List<RulesMenuStringOption>();
         var bindPrefs = new List<BindPrefBinding>();
@@ -37,7 +44,7 @@ public static class FiddlerScriptDirectiveScanner
         var toolsActions = new List<ToolsActionDescriptor>();
         var uiColumns = new List<UIColumnDescriptor>();
 
-        foreach (Match stack in AttributeStackThenDeclaration.Matches(rawSource))
+        foreach (Match stack in AttributeStackThenDeclaration.Matches(source))
         {
             var attributes = AttributeLine.Matches(stack.Groups["attrs"].Value)
                 .Select(m => (Name: m.Groups["name"].Value, Args: ParseArguments(m.Groups["args"].Value)))

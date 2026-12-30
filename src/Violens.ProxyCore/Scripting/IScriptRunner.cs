@@ -27,13 +27,30 @@ public interface IScriptRunner
     /// <param name="hostname"><c>oSession.hostname</c>.</param>
     ScriptRequestResult RunOnBeforeRequest(int sessionOrdinal, string hostname, CapturedRequest request);
 
+    /// <summary>
+    /// Same as the hostname overload, with the full destination the request
+    /// is headed for, so a script can send it elsewhere (see
+    /// <see cref="ScriptRequestResult.Redirect"/>). The default ignores the
+    /// scheme and port and never redirects.
+    /// </summary>
+    ScriptRequestResult RunOnBeforeRequest(int sessionOrdinal, ScriptTarget target, CapturedRequest request) =>
+        RunOnBeforeRequest(sessionOrdinal, target.Host, request);
+
     /// <summary>Runs <c>OnBeforeResponse</c> and returns the edited response.</summary>
     ScriptResponseResult RunOnBeforeResponse(
         int sessionOrdinal, string hostname, CapturedRequest request, CapturedResponse response);
 }
 
-/// <summary>The request after <see cref="IScriptRunner.RunOnBeforeRequest"/>.</summary>
-public sealed record ScriptRequestResult(CapturedRequest Request);
+/// <summary>Where a request goes: <c>http</c> or <c>https</c>, and the server's host and port.</summary>
+public sealed record ScriptTarget(string Scheme, string Host, int Port);
+
+/// <summary>
+/// The request after <see cref="IScriptRunner.RunOnBeforeRequest(int, string, CapturedRequest)"/>.
+/// <paramref name="Redirect"/>, when set, is a different server to send it
+/// to (Fiddler's <c>oSession.host</c>, <c>fullUrl</c> or
+/// <c>x-overridehost</c>).
+/// </summary>
+public sealed record ScriptRequestResult(CapturedRequest Request, ScriptTarget? Redirect = null);
 
 /// <summary>The response after <see cref="IScriptRunner.RunOnBeforeResponse"/>.</summary>
 public sealed record ScriptResponseResult(CapturedResponse Response);

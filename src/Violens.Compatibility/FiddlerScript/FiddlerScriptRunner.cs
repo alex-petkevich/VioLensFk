@@ -91,14 +91,21 @@ public sealed class FiddlerScriptRunner : IScriptRunner
     }
 
     /// <inheritdoc/>
-    public ScriptRequestResult RunOnBeforeRequest(int sessionOrdinal, string hostname, CapturedRequest request)
+    public ScriptRequestResult RunOnBeforeRequest(int sessionOrdinal, string hostname, CapturedRequest request) =>
+        Run(request, () => Exchange.ForRequest(sessionOrdinal, hostname, request), target: null);
+
+    /// <inheritdoc/>
+    public ScriptRequestResult RunOnBeforeRequest(int sessionOrdinal, ScriptTarget target, CapturedRequest request) =>
+        Run(request, () => Exchange.ForRequest(sessionOrdinal, target, request), target);
+
+    private ScriptRequestResult Run(CapturedRequest request, Func<Exchange> createExchange, ScriptTarget? target)
     {
         if (_host is null || !HasOnBeforeRequest)
         {
             return new ScriptRequestResult(request);
         }
 
-        var exchange = Exchange.ForRequest(sessionOrdinal, hostname, request);
+        var exchange = createExchange();
         try
         {
             _host.InvokeOnBeforeRequest(exchange);
@@ -111,7 +118,11 @@ public sealed class FiddlerScriptRunner : IScriptRunner
             return new ScriptRequestResult(request);
         }
 
-        return new ScriptRequestResult(exchange.ToRequest());
+        // Only a caller that said where the request was going can be told
+        // it's going somewhere else.
+        var routing = exchange.RoutingTarget;
+        var redirect = target is not null && routing != target with { Scheme = target.Scheme.ToLowerInvariant() } ? routing : null;
+        return new ScriptRequestResult(exchange.ToRequest(), redirect);
     }
 
     /// <inheritdoc/>

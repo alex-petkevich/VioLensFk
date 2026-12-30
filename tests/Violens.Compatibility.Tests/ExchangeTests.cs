@@ -1,5 +1,6 @@
 using Violens.Compatibility.FiddlerScript;
 using Violens.ProxyCore.Http;
+using Violens.ProxyCore.Scripting;
 using Xunit;
 
 namespace Violens.Compatibility.Tests;
@@ -19,6 +20,42 @@ public class ExchangeTests
 
         Assert.Equal("api.example.com/widgets?x=1", exchange.url);
         Assert.Equal("/widgets?x=1", exchange.PathAndQuery);
+    }
+
+    [Fact]
+    public void SettingHostThenFullUrl_RetargetsSchemeServerPortAndPath()
+    {
+        var exchange = Exchange.ForRequest(1, new ScriptTarget("https", "app.example.com", 443),
+            SampleRequest(target: "/flow-server/api/x?y=1", headers: [("Host", "app.example.com")]));
+
+        exchange.host = "localhost:8080";
+        Assert.Equal("localhost:8080/flow-server/api/x?y=1", exchange.url);
+        exchange.fullUrl = "http://" + exchange.url.Replace("flow-server/", "");
+
+        Assert.Equal(new ScriptTarget("http", "localhost", 8080), exchange.RoutingTarget);
+        Assert.Equal("http://localhost:8080/api/x?y=1", exchange.fullUrl);
+        var request = exchange.ToRequest();
+        Assert.Equal("/api/x?y=1", request.Target);
+        Assert.Equal("localhost:8080", request.Headers.Single(h => h.Name == "Host").Value);
+    }
+
+    [Fact]
+    public void XOverrideHost_ChangesWhereTheRequestGoesButNotItsHostHeader()
+    {
+        var exchange = Exchange.ForRequest(1, new ScriptTarget("http", "api.example.com", 80), SampleRequest());
+
+        exchange["x-overridehost"] = "127.0.0.1:9000";
+
+        Assert.Equal(new ScriptTarget("http", "127.0.0.1", 9000), exchange.RoutingTarget);
+        Assert.Equal("api.example.com", exchange.ToRequest().Headers.Single(h => h.Name == "Host").Value);
+    }
+
+    [Fact]
+    public void SettingFullUrlWithoutAScheme_Throws()
+    {
+        var exchange = Exchange.ForRequest(1, "api.example.com", SampleRequest());
+
+        Assert.Throws<ArgumentException>(() => exchange.fullUrl = "elsewhere.example.com/x");
     }
 
     [Fact]

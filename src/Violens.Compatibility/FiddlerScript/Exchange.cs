@@ -1,4 +1,5 @@
 using Violens.ProxyCore.Http;
+using Violens.ProxyCore.Scripting;
 
 namespace Violens.Compatibility.FiddlerScript;
 
@@ -16,9 +17,23 @@ public sealed class Exchange
     private readonly Dictionary<string, string> _flags;
 
     public Exchange(int id, string hostname, ExchangeRequest request, ExchangeResponse response, IReadOnlyDictionary<string, string>? flags = null)
+        : this(id, new ScriptTarget("https", hostname, 443), request, response, flags)
+    {
+        // Without a known destination, the port comes from the Host header.
+        var hostHeader = request.headers["Host"];
+        if (hostHeader is not null && TrySplitHostPort(hostHeader, out _, out var headerPort) && headerPort is { } explicitPort)
+        {
+            _port = explicitPort;
+        }
+    }
+
+    /// <summary>For a request headed to <paramref name="target"/>; <see cref="host"/>, <see cref="fullUrl"/> and the like can send it elsewhere (<see cref="RoutingTarget"/>).</summary>
+    public Exchange(int id, ScriptTarget target, ExchangeRequest request, ExchangeResponse response, IReadOnlyDictionary<string, string>? flags = null)
     {
         id_ = id;
-        this.hostname = hostname;
+        _scheme = target.Scheme.ToLowerInvariant();
+        _hostname = target.Host;
+        _port = target.Port;
         oRequest = request;
         oResponse = response;
         _flags = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -40,6 +55,10 @@ public sealed class Exchange
     public static Exchange ForRequest(int id, string hostname, CapturedRequest request) =>
         new(id, hostname, ExchangeRequest.From(request), ExchangeResponse.Empty);
 
+    /// <summary>Same as the hostname overload, with the request's full destination.</summary>
+    public static Exchange ForRequest(int id, ScriptTarget target, CapturedRequest request) =>
+        new(id, target, ExchangeRequest.From(request), ExchangeResponse.Empty);
+
     /// <summary>For <c>OnBeforeResponse</c> and <c>OnPeekAtResponseHeaders</c>.</summary>
     public static Exchange ForResponse(int id, string hostname, CapturedRequest request, CapturedResponse response) =>
         new(id, hostname, ExchangeRequest.From(request), ExchangeResponse.From(response));
@@ -47,18 +66,98 @@ public sealed class Exchange
     // C# won't let a property and its field differ only by case, hence the
     // underscore.
     private readonly int id_;
+    private string _scheme;
+    private string _hostname;
+    private int _port;
 
     /// <summary>Fiddler's <c>oSession.id</c> -- the session's ordinal, matching <see cref="Violens.ProxyCore.Sessions.Session.Id"/>.</summary>
     public int id => id_;
 
     /// <summary>
-    /// Fiddler's <c>oSession.hostname</c>. Settable, as scripts expect, but
-    /// changing it doesn't reroute the request yet.
+    /// Fiddler's <c>oSession.hostname</c>: the server's name, without the
+    /// port. Setting it sends the request there (same port) and updates the
+    /// Host header.
     /// </summary>
-    public string hostname { get; set; }
+    public string hostname
+    {
+        get => _hostname;
+        set
+        {
+            _hostname = value;
+            SyncHostHeader();
+        }
+    }
 
-    /// <summary>Fiddler's <c>oSession.url</c>: <c>hostname</c> plus the request's path and query, reconstructed fresh on every read since either half can change independently.</summary>
-    public string url => $"{hostname}{oRequest.PathAndQuery}";
+    /// <summary>Fiddler's <c>oSession.port</c>. Setting it sends the request to that port.</summary>
+    public int port
+    {
+        get => _port;
+        set
+        {
+            _port = value;
+            SyncHostHeader();
+        }
+    }
+
+    /// <summary>
+    /// Fiddler's <c>oSession.host</c>: <see cref="hostname"/>, plus
+    /// <c>:port</c> when it isn't the scheme's default. Setting it
+    /// (<c>"localhost:8080"</c>) sends the request there; with no port, the
+    /// scheme's default.
+    /// </summary>
+    public string host
+    {
+        get => IsDefaultPort(_scheme, _port) ? _hostname : $"{_hostname}:{_port}";
+        set
+        {
+            TrySplitHostPort(value, out var newHost, out var newPort);
+            _hostname = newHost;
+            _port = newPort ?? DefaultPort(_scheme);
+            SyncHostHeader();
+        }
+    }
+
+    /// <summary>Fiddler's <c>oSession.isHTTPS</c>.</summary>
+    public bool isHTTPS => _scheme == "https";
+
+    /// <summary>
+    /// Fiddler's <c>oSession.url</c>: <see cref="host"/> plus the path and
+    /// query, without the scheme. Setting it changes the server and path;
+    /// a leading <c>http://</c> or <c>https://</c> changes the scheme too.
+    /// </summary>
+    public string url
+    {
+        get => $"{host}{oRequest.PathAndQuery}";
+        set => SetUrl(value, requireScheme: false);
+    }
+
+    /// <summary>Fiddler's <c>oSession.fullUrl</c>: <c>scheme://host/path?query</c>. Setting it sends the request to that URL.</summary>
+    public string fullUrl
+    {
+        get => $"{_scheme}://{url}";
+        set => SetUrl(value, requireScheme: true);
+    }
+
+    /// <summary>
+    /// Where the request goes after the script: <see cref="fullUrl"/>'s
+    /// server, or the <c>x-overridehost</c> flag's <c>host[:port]</c>
+    /// (which, as in Fiddler, connects elsewhere but leaves the Host header
+    /// alone).
+    /// </summary>
+    public ScriptTarget RoutingTarget
+    {
+        get
+        {
+            var overrideHost = this["x-overridehost"];
+            if (!string.IsNullOrWhiteSpace(overrideHost))
+            {
+                TrySplitHostPort(overrideHost.Trim(), out var overrideName, out var overridePort);
+                return new ScriptTarget(_scheme, overrideName, overridePort ?? DefaultPort(_scheme));
+            }
+
+            return new ScriptTarget(_scheme, _hostname, _port);
+        }
+    }
 
     /// <summary>Fiddler's <c>oSession.PathAndQuery</c> -- get/set passthrough to <see cref="ExchangeRequest.PathAndQuery"/>.</summary>
     public string PathAndQuery
@@ -186,6 +285,69 @@ public sealed class Exchange
 
     /// <summary>The request as the script left it.</summary>
     public CapturedRequest ToRequest() => oRequest.ToCapturedRequest();
+
+    private void SyncHostHeader() => oRequest.headers["Host"] = host;
+
+    private void SetUrl(string value, bool requireScheme)
+    {
+        var rest = value.Trim();
+        var scheme = _scheme;
+        var separator = rest.IndexOf("://", StringComparison.Ordinal);
+        if (separator >= 0)
+        {
+            scheme = rest[..separator].ToLowerInvariant();
+            if (scheme is not ("http" or "https"))
+            {
+                throw new ArgumentException($"Unsupported URL scheme '{scheme}' in '{value}'.", nameof(value));
+            }
+
+            rest = rest[(separator + 3)..];
+        }
+        else if (requireScheme)
+        {
+            throw new ArgumentException($"fullUrl needs a scheme (http:// or https://): '{value}'.", nameof(value));
+        }
+
+        var pathStart = rest.IndexOfAny(['/', '?']);
+        var authority = pathStart < 0 ? rest : rest[..pathStart];
+        var pathAndQuery = pathStart < 0 ? "/" : rest[pathStart..];
+        if (pathAndQuery.StartsWith('?'))
+        {
+            pathAndQuery = "/" + pathAndQuery;
+        }
+
+        if (authority.Length == 0)
+        {
+            throw new ArgumentException($"No host in URL '{value}'.", nameof(value));
+        }
+
+        TrySplitHostPort(authority, out var newHost, out var newPort);
+        _scheme = scheme;
+        _hostname = newHost;
+        _port = newPort ?? DefaultPort(scheme);
+        oRequest.PathAndQuery = pathAndQuery;
+        SyncHostHeader();
+    }
+
+    private static int DefaultPort(string scheme) => scheme == "http" ? 80 : 443;
+
+    private static bool IsDefaultPort(string scheme, int port) => port == DefaultPort(scheme);
+
+    /// <summary>Splits <c>host[:port]</c>; IPv6 literals keep their brackets. Always returns true; <paramref name="port"/> is null when there's none.</summary>
+    private static bool TrySplitHostPort(string value, out string hostName, out int? port)
+    {
+        port = null;
+        hostName = value;
+        var colon = value.LastIndexOf(':');
+        if (colon > 0 && !value.EndsWith(']') && (value.StartsWith('[') || value.IndexOf(':') == colon)
+            && int.TryParse(value[(colon + 1)..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+        {
+            hostName = value[..colon];
+            port = parsed;
+        }
+
+        return true;
+    }
 
     /// <summary>The response as the script left it.</summary>
     public CapturedResponse ToResponse() => oResponse.ToCapturedResponse();

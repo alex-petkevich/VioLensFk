@@ -66,9 +66,15 @@ names could be added as aliases later.
   instead of behaving as if the prompt was cancelled.
 - **`FiddlerScriptPreprocessor`**: regular expressions, not a parser, that
   turn JScript.NET syntax into ECMAScript. It drops `import` lines,
-  removes `[Attribute(...)]` blocks, turns `static function Name(...)` into
+  removes `[Attribute(...)]` blocks and Fiddler's bracketless attribute
+  lines (`public static RulesOption("Hide 304s")` above
+  `var m_Hide304s: boolean`, as SampleRules.js writes them, making the
+  decorated member `static`), turns `static function Name(...)` into
   ES2022's `static Name(...)`, and removes `: Type` annotations from
-  variables, parameters and return types. One known gap (see the class's
+  variables, parameters and return types. Inside `class Handlers`, a bare
+  reference to a static member (`if (m_Hide304s)`, which JScript.NET
+  resolves) becomes `Handlers.m_Hide304s`, skipping strings, comments,
+  property accesses and same-named locals or parameters. One known gap (see the class's
   remarks): an object-literal value that looks like a bare identifier in
   parameter position can be removed by mistake. No real script has shown
   it.
@@ -145,13 +151,30 @@ overlap the next request.
 path, Load and Reload buttons, and a line listing the handlers the script
 defines, or its load error.
 
+**Rerouting.** `OnBeforeRequest` can send a request somewhere else, as in
+Fiddler: set `oSession.host` (`"localhost:8080"`), `hostname`, `port`,
+`url` or `fullUrl` (`"http://localhost:8080/api"`, which can also change
+the scheme), or the `x-overridehost` flag, which connects elsewhere but
+keeps the Host header. The runner returns the new server as
+`ScriptRequestResult.Redirect`, and the pipeline sends that request over a
+fresh connection to it instead of the original server. Setting the server
+also updates the Host header.
+
+Scripts are written against .NET strings (`oSession.url.Replace("a/", "")`),
+so the host adds the common `System.String` methods to JavaScript strings:
+`Replace` (every occurrence, ordinal), `ToLower`/`ToUpper` (and the
+`Invariant` forms), `Trim`/`TrimStart`/`TrimEnd`, `StartsWith`/`EndsWith`/
+`Contains`, `IndexOf`/`LastIndexOf`, `Substring`, `Split`, `Insert`/`Remove`,
+`PadLeft`/`PadRight`, `Equals`, `ToString` and `Length`.
+
 **Not done:**
 - Scripts don't run for requests AutoResponder answers.
 - `x-breakrequest` and `x-breakresponse` don't pause on their own.
 - Nothing calls a script's `OnPeekAtResponseHeaders` yet.
-- `Exchange.hostname` (to send a request elsewhere) and
-  `Exchange.bypassGateway` are recorded but don't change where the request
-  goes.
+- `Exchange.bypassGateway` is recorded but doesn't change whether the
+  upstream proxy is used.
+- A rerouted request on a CONNECT tunnel with HTTP/2 to the server still
+  goes over HTTP/1.1 to the new server.
 - No lock around a runner shared by several connections.
 
 ## Rules menu, actions and columns
@@ -163,9 +186,10 @@ description of it found. The test scripts are original.
 **`FiddlerScriptDirectiveScanner`** reads the script's source before the
 preprocessor removes the attributes, looking for `RulesOption`,
 `RulesString` and `RulesStringValue`, `BindPref`, `ContextAction`,
-`ToolsAction` and `BindUIColumn`. Like the preprocessor, it uses regular
-expressions: each attribute has to sit directly above its field or method,
-with no comment or blank line between them. A script laid out differently
+`ToolsAction` and `BindUIColumn`, in either the bracketed or the bracketless
+form. Like the preprocessor, it uses regular expressions: each attribute has
+to sit above its field or method (blank lines and comments between them are
+fine), and attributes inside comments are ignored. A script laid out differently
 still loads and runs; it just doesn't get that menu entry or column.
 
 Each attribute becomes a small record (`RulesMenuOption`,

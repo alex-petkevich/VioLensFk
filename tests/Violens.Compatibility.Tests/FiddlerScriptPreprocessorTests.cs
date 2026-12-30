@@ -74,6 +74,29 @@ public class FiddlerScriptPreprocessorTests
     }
 
     [Fact]
+    public void Transpile_QualifiesBareStaticMemberReferencesButNotLocalsStringsOrProperties()
+    {
+        const string source = """
+            class Handlers {
+                static var bpStatus: int = -1;
+                static function OnExecAction(sParams: String[]): Boolean {
+                    bpStatus = 1; // bpStatus in a comment
+                    FiddlerObject.StatusText = "bpStatus " + o.bpStatus;
+                    return true;
+                }
+                static function Shadow(bpStatus: int) { return bpStatus; }
+            }
+            """;
+
+        var result = FiddlerScriptPreprocessor.Transpile(source);
+
+        Assert.Contains("Handlers.bpStatus = 1; // bpStatus in a comment", result);
+        Assert.Contains("\"bpStatus \" + o.bpStatus;", result);
+        Assert.Contains("static Shadow(bpStatus) { return bpStatus; }", result);
+        Assert.Contains("static bpStatus = -1;", result);
+    }
+
+    [Fact]
     public void Transpile_LeavesPlainEcmaScriptUntouched()
     {
         const string source = "static OnBeforeRequest(oSession) {\n  if (oSession.HTTPMethodIs(\"GET\")) { oSession[\"ui-color\"] = \"red\"; }\n}";

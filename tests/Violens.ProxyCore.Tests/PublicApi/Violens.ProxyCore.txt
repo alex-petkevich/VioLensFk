@@ -293,12 +293,14 @@ Violens.ProxyCore.ProxyLogEntry::static System.Boolean op_Inequality(Violens.Pro
 Violens.ProxyCore.Scripting.IScriptRunner::System.Boolean HasOnBeforeRequest { get; }
 Violens.ProxyCore.Scripting.IScriptRunner::System.Boolean HasOnBeforeResponse { get; }
 Violens.ProxyCore.Scripting.IScriptRunner::Violens.ProxyCore.Scripting.ScriptRequestResult RunOnBeforeRequest(System.Int32 sessionOrdinal, System.String hostname, Violens.ProxyCore.Http.CapturedRequest request)
+Violens.ProxyCore.Scripting.IScriptRunner::Violens.ProxyCore.Scripting.ScriptRequestResult RunOnBeforeRequest(System.Int32 sessionOrdinal, Violens.ProxyCore.Scripting.ScriptTarget target, Violens.ProxyCore.Http.CapturedRequest request)
 Violens.ProxyCore.Scripting.IScriptRunner::Violens.ProxyCore.Scripting.ScriptResponseResult RunOnBeforeResponse(System.Int32 sessionOrdinal, System.String hostname, Violens.ProxyCore.Http.CapturedRequest request, Violens.ProxyCore.Http.CapturedResponse response)
-Violens.ProxyCore.Scripting.ScriptRequestResult::.ctor(Violens.ProxyCore.Http.CapturedRequest Request)
+Violens.ProxyCore.Scripting.ScriptRequestResult::.ctor(Violens.ProxyCore.Http.CapturedRequest Request, Violens.ProxyCore.Scripting.ScriptTarget Redirect = null)
 Violens.ProxyCore.Scripting.ScriptRequestResult::System.Boolean Equals(Violens.ProxyCore.Scripting.ScriptRequestResult other)
-Violens.ProxyCore.Scripting.ScriptRequestResult::System.Void Deconstruct(out Violens.ProxyCore.Http.CapturedRequest Request)
+Violens.ProxyCore.Scripting.ScriptRequestResult::System.Void Deconstruct(out Violens.ProxyCore.Http.CapturedRequest Request, out Violens.ProxyCore.Scripting.ScriptTarget Redirect)
 Violens.ProxyCore.Scripting.ScriptRequestResult::Violens.ProxyCore.Http.CapturedRequest Request { get; init; }
 Violens.ProxyCore.Scripting.ScriptRequestResult::Violens.ProxyCore.Scripting.ScriptRequestResult <Clone>$()
+Violens.ProxyCore.Scripting.ScriptRequestResult::Violens.ProxyCore.Scripting.ScriptTarget Redirect { get; init; }
 Violens.ProxyCore.Scripting.ScriptRequestResult::override System.Boolean Equals(System.Object obj)
 Violens.ProxyCore.Scripting.ScriptRequestResult::override System.Int32 GetHashCode()
 Violens.ProxyCore.Scripting.ScriptRequestResult::override System.String ToString()
@@ -314,6 +316,18 @@ Violens.ProxyCore.Scripting.ScriptResponseResult::override System.Int32 GetHashC
 Violens.ProxyCore.Scripting.ScriptResponseResult::override System.String ToString()
 Violens.ProxyCore.Scripting.ScriptResponseResult::static System.Boolean op_Equality(Violens.ProxyCore.Scripting.ScriptResponseResult left, Violens.ProxyCore.Scripting.ScriptResponseResult right)
 Violens.ProxyCore.Scripting.ScriptResponseResult::static System.Boolean op_Inequality(Violens.ProxyCore.Scripting.ScriptResponseResult left, Violens.ProxyCore.Scripting.ScriptResponseResult right)
+Violens.ProxyCore.Scripting.ScriptTarget::.ctor(System.String Scheme, System.String Host, System.Int32 Port)
+Violens.ProxyCore.Scripting.ScriptTarget::System.Boolean Equals(Violens.ProxyCore.Scripting.ScriptTarget other)
+Violens.ProxyCore.Scripting.ScriptTarget::System.Int32 Port { get; init; }
+Violens.ProxyCore.Scripting.ScriptTarget::System.String Host { get; init; }
+Violens.ProxyCore.Scripting.ScriptTarget::System.String Scheme { get; init; }
+Violens.ProxyCore.Scripting.ScriptTarget::System.Void Deconstruct(out System.String Scheme, out System.String Host, out System.Int32 Port)
+Violens.ProxyCore.Scripting.ScriptTarget::Violens.ProxyCore.Scripting.ScriptTarget <Clone>$()
+Violens.ProxyCore.Scripting.ScriptTarget::override System.Boolean Equals(System.Object obj)
+Violens.ProxyCore.Scripting.ScriptTarget::override System.Int32 GetHashCode()
+Violens.ProxyCore.Scripting.ScriptTarget::override System.String ToString()
+Violens.ProxyCore.Scripting.ScriptTarget::static System.Boolean op_Equality(Violens.ProxyCore.Scripting.ScriptTarget left, Violens.ProxyCore.Scripting.ScriptTarget right)
+Violens.ProxyCore.Scripting.ScriptTarget::static System.Boolean op_Inequality(Violens.ProxyCore.Scripting.ScriptTarget left, Violens.ProxyCore.Scripting.ScriptTarget right)
 Violens.ProxyCore.SessionState.Aborted = 12
 Violens.ProxyCore.SessionState.AutoTamperRequestAfter = 4
 Violens.ProxyCore.SessionState.AutoTamperRequestBefore = 2
@@ -570,6 +584,7 @@ sealed class Violens.ProxyCore.ProxyHostIdentity : System.IEquatable<Violens.Pro
 sealed class Violens.ProxyCore.ProxyLogEntry : System.IEquatable<Violens.ProxyCore.ProxyLogEntry>
 sealed class Violens.ProxyCore.Scripting.ScriptRequestResult : System.IEquatable<Violens.ProxyCore.Scripting.ScriptRequestResult>
 sealed class Violens.ProxyCore.Scripting.ScriptResponseResult : System.IEquatable<Violens.ProxyCore.Scripting.ScriptResponseResult>
+sealed class Violens.ProxyCore.Scripting.ScriptTarget : System.IEquatable<Violens.ProxyCore.Scripting.ScriptTarget>
 sealed class Violens.ProxyCore.Sessions.HarImportResult : System.IEquatable<Violens.ProxyCore.Sessions.HarImportResult>
 sealed class Violens.ProxyCore.Sessions.PcapImportNote : System.IEquatable<Violens.ProxyCore.Sessions.PcapImportNote>
 sealed class Violens.ProxyCore.Sessions.PcapImportResult : System.IEquatable<Violens.ProxyCore.Sessions.PcapImportResult>

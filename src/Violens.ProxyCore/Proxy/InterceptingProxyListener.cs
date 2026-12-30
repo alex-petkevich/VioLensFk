@@ -1052,7 +1052,11 @@ public sealed class InterceptingProxyListener
         // requests for different servers, so the target is set per request.
         var scheme = isTls ? "https" : "http";
         var pipeline = new ExchangePipeline(new ExchangeServices(
-            sessionStore, breakpointManager, autoResponderRules, scriptRunner, extensionHost, sessionHost, proxyUrl, maxCapturedBodyBytes));
+            sessionStore, breakpointManager, autoResponderRules, scriptRunner, extensionHost, sessionHost, proxyUrl, maxCapturedBodyBytes,
+            target => new Http1Upstream(
+                target.Scheme == "https", target.Host, target.Port, chooseRoutes, proxyCredential, validateServer,
+                chooseClientCertificate: chooseClientCertificate, confirmPlaintext: confirmPlaintext, lendsIdentity: lendsIdentity,
+                forRemoteClient: isRemoteClient)));
         var client = new Http1ClientExchange(clientConnection, clientTls);
         using var upstream = new Http1Upstream(
             isTls, targetHost, targetPort, chooseRoutes, proxyCredential, validateServer, chooseClientCertificate: chooseClientCertificate,
@@ -1122,15 +1126,17 @@ public sealed class InterceptingProxyListener
             {
                 // 101 Switching Protocols: no longer HTTP/1.1, so relay both directions
                 // raw for the rest of the connection, reading WebSocket messages on the
-                // way through.
+                // way through. A script may have sent it to another server.
+                using var redirected = result.RedirectedUpstream;
+                var serverStream = (redirected ?? upstream).Stream;
                 if (result.WebSocket is { } webSocket)
                 {
                     await WebSocketRelay.RelayAsync(
-                        clientTls, upstream.Stream, webSocket, WebSocketCompression.FromHeader(webSocket.Extensions), cancellationToken);
+                        clientTls, serverStream, webSocket, WebSocketCompression.FromHeader(webSocket.Extensions), cancellationToken);
                 }
                 else
                 {
-                    await RelayRawBytesUntilClosedAsync(clientTls, upstream.Stream, cancellationToken);
+                    await RelayRawBytesUntilClosedAsync(clientTls, serverStream, cancellationToken);
                 }
 
                 return;
@@ -1163,9 +1169,13 @@ public sealed class InterceptingProxyListener
     {
         var settings = new Http2Settings();
         await using var connection = await Http2Connection.AcceptAsync(clientTls, settings, cancellationToken);
-        var pipeline = new ExchangePipeline(new ExchangeServices(
-            _sessionStore, _breakpointManager, _autoResponderRules, _scriptRunner, _extensionHost, _sessionHost, _proxyUrl, MaxCapturedBodyBytes));
         var validateServer = UpstreamCertificateValidation;
+        var pipeline = new ExchangePipeline(new ExchangeServices(
+            _sessionStore, _breakpointManager, _autoResponderRules, _scriptRunner, _extensionHost, _sessionHost, _proxyUrl, MaxCapturedBodyBytes,
+            target => new Http1Upstream(
+                target.Scheme == "https", target.Host, target.Port, ChooseRoutesAsync, () => ProxyCredential, validateServer,
+                chooseClientCertificate: ClientCertificateChooser(lendsIdentity), confirmPlaintext: ApprovePlaintextSignInAsync,
+                lendsIdentity: lendsIdentity, forRemoteClient: isRemoteClient)));
         await using var tunnel = new Http2TunnelUpstreams(
             targetHost,
             targetPort,

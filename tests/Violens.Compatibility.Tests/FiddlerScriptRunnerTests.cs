@@ -72,6 +72,49 @@ public class FiddlerScriptRunnerTests
     }
 
     [Fact]
+    public void RunOnBeforeRequest_AScriptThatRetargetsTheSession_ReturnsTheRedirect()
+    {
+        const string script = """
+            class Handlers {
+                static function OnBeforeRequest(oSession: Session) {
+                    if (oSession.uriContains("leasing-api")) {
+                        oSession.host = "backend.example.org";
+                        oSession.fullUrl = "https://" + oSession.url.Replace("leasing-api/", "");
+                    }
+                }
+            }
+            """;
+        IScriptRunner runner = LoadedRunner(script);
+        var target = new ScriptTarget("https", "api.example.com", 443);
+
+        var redirected = runner.RunOnBeforeRequest(1, target, SampleRequest(target: "/leasing-api/v1/offers"));
+        var untouched = runner.RunOnBeforeRequest(2, target, SampleRequest(target: "/other"));
+
+        Assert.Equal(new ScriptTarget("https", "backend.example.org", 443), redirected.Redirect);
+        Assert.Equal("/v1/offers", redirected.Request.Target);
+        Assert.Null(untouched.Redirect);
+    }
+
+    [Fact]
+    public void DotNetStringMethods_WorkOnScriptStrings()
+    {
+        const string script = """
+            class Handlers {
+                static function OnBeforeRequest(oSession: Session) {
+                    var s = "  Hello-World  ".Trim();
+                    oSession.oRequest.headers["X-Out"] = s.Replace("-", "+").ToLower() + "|" + s.Length
+                        + "|" + s.StartsWith("Hello") + "|" + s.Substring(6, 5) + "|" + s.Contains("lo-W");
+                }
+            }
+            """;
+        IScriptRunner runner = LoadedRunner(script);
+
+        var result = runner.RunOnBeforeRequest(1, "api.example.com", SampleRequest());
+
+        Assert.Equal("hello+world|11|true|World|true", result.Request.Headers.Single(h => h.Name == "X-Out").Value);
+    }
+
+    [Fact]
     public void RunOnBeforeResponse_ReturnsTheEditedResponseThroughTheInterface()
     {
         const string script = """
