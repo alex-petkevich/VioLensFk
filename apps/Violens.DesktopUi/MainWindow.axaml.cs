@@ -201,6 +201,7 @@ public partial class MainWindow : Window
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _viewModel.FilteredSessions.CollectionChanged -= OnFilteredSessionsChanged;
             _viewModel.ComposerShowRequested -= ShowComposerTab;
+            _viewModel.ComposerSessionSelected -= ShowComposerSession;
             _viewModel.FindFocusRequested -= FocusFindBox;
             _viewModel.FindResultsChanged -= RefreshFindHighlights;
             _viewModel.QuickExecSelectionRequested -= SelectQuickExecMatches;
@@ -214,6 +215,7 @@ public partial class MainWindow : Window
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
             _viewModel.FilteredSessions.CollectionChanged += OnFilteredSessionsChanged;
             _viewModel.ComposerShowRequested += ShowComposerTab;
+            _viewModel.ComposerSessionSelected += ShowComposerSession;
             _viewModel.FindFocusRequested += FocusFindBox;
             _viewModel.FindResultsChanged += RefreshFindHighlights;
             _viewModel.QuickExecSelectionRequested += SelectQuickExecMatches;
@@ -465,6 +467,13 @@ public partial class MainWindow : Window
     }
 
     private void ShowComposerTab() => DetailTabs.SelectedItem = ComposerTab;
+
+    /// <summary>After a Composer Execute: the session it produced, in the Inspectors tab.</summary>
+    private void ShowComposerSession(Models.SessionRow row)
+    {
+        DetailTabs.SelectedItem = InspectorsTab;
+        SessionsDataGrid.ScrollIntoView(row, null);
+    }
 
     private void SessionsDataGrid_PointerReleased(object? sender, PointerReleasedEventArgs e)
     {

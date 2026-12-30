@@ -1609,6 +1609,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         RemoveAllSessionsCommand.RaiseCanExecuteChanged();
         RaisePropertyChanged(nameof(HasSessions));
         FlashCaptureIndicator();
+        TrySelectComposerSession();
     }
 
     /// <summary>Full rescan; only needed when the query changes.</summary>

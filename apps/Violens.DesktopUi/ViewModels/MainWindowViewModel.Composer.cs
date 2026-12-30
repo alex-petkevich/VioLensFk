@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Violens.AppCore.Composer;
+using Violens.DesktopUi.Models;
 using Violens.ProxyCore.Http;
 using Violens.AppCore.Text;
 using Violens.ProxyCore.Proxy;
@@ -47,6 +48,17 @@ public sealed partial class MainWindowViewModel
 
     /// <summary>Raised when something asks for the Composer tab to be shown (Edit in Composer).</summary>
     public event Action? ComposerShowRequested;
+
+    /// <summary>
+    /// Raised when the session a Composer Execute produced has been selected,
+    /// so the window can show it in the Inspectors tab.
+    /// </summary>
+    public event Action<SessionRow>? ComposerSessionSelected;
+
+    /// <summary>A Composer request whose session hasn't reached the list yet.</summary>
+    private sealed record PendingComposerSession(DateTimeOffset SentAt, string Method, Uri Url, DateTimeOffset GiveUpAt);
+
+    private PendingComposerSession? _pendingComposerSession;
 
     /// <summary>The request being composed, as raw HTTP: a request line with an https:// URL, headers, a blank line, then any body.</summary>
     public string ComposerText
@@ -170,7 +182,7 @@ public sealed partial class MainWindowViewModel
         // gives the same text, hex or file to edit.
         var entry = new ComposerHistoryEntry(
             DateTimeOffset.Now, ComposerText, (int)_composerBodySource, ComposerHexBody, ComposerBodyFile);
-        await SendAsync(typed!, "Composer", onSending: () => AddComposerHistory(entry));
+        await SendAsync(typed!, "Composer", onSending: () => AddComposerHistory(entry), selectSession: true);
     }
 
     /// <summary>Loads the history file; called once, from the constructor.</summary>
@@ -273,7 +285,8 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <param name="onSending">Called once the request is actually going out.</param>
-    private async Task SendAsync(CapturedRequest typed, string what, Action? onSending = null)
+    /// <param name="selectSession">Select the session it produces and show it in the Inspectors tab.</param>
+    private async Task SendAsync(CapturedRequest typed, string what, Action? onSending = null, bool selectSession = false)
     {
         if (_proxy is not { } listener || _authority is null)
         {
@@ -291,6 +304,7 @@ public sealed partial class MainWindowViewModel
         _isSending = true;
         RaiseComposerCanExecuteChanged();
         ComposerStatus = $"{what}: sending {toSend!.Method} {url}...";
+        var sentAt = DateTimeOffset.Now;
         try
         {
             var rootDer = _authority.RootCertificate.Export(X509ContentType.Cert);
@@ -302,6 +316,14 @@ public sealed partial class MainWindowViewModel
             {
                 ComposerStatus += " It went over HTTP/1.1: turn on Use HTTP/2 with browsers (Tools > Connections) to send HTTP/2.";
             }
+
+            if (selectSession)
+            {
+                // The session reaches the list in the next batch, maybe after
+                // this; AddSessionRows tries again as rows arrive.
+                _pendingComposerSession = new PendingComposerSession(sentAt, toSend.Method, url!, DateTimeOffset.Now.AddSeconds(10));
+                TrySelectComposerSession();
+            }
         }
         catch (Exception ex)
         {
@@ -311,6 +333,74 @@ public sealed partial class MainWindowViewModel
         {
             _isSending = false;
             RaiseComposerCanExecuteChanged();
+        }
+    }
+
+    /// <summary>
+    /// Selects the session a Composer Execute produced, once it's in the
+    /// list: the newest one started since it was sent with the same method
+    /// and URL, or failing that the same path and query (a rule may have
+    /// sent it to another host). Gives up after a few seconds, or if the
+    /// filter hides it.
+    /// </summary>
+    private void TrySelectComposerSession()
+    {
+        if (_pendingComposerSession is not { } pending)
+        {
+            return;
+        }
+
+        if (DateTimeOffset.Now > pending.GiveUpAt)
+        {
+            _pendingComposerSession = null;
+            return;
+        }
+
+        SessionRow? samePath = null;
+        // Sessions are listed as they finish, so a slow older one can come
+        // after it; look through the newest few hundred.
+        for (var i = Sessions.Count - 1; i >= Math.Max(0, Sessions.Count - 500); i--)
+        {
+            var session = Sessions[i].Session;
+            if (session.StartedAt < pending.SentAt)
+            {
+                continue;
+            }
+
+            if (!string.Equals(session.Request.Method, pending.Method, StringComparison.OrdinalIgnoreCase) ||
+                !Uri.TryCreate(SessionUrl.Of(session), UriKind.Absolute, out var sessionUrl))
+            {
+                continue;
+            }
+
+            if (Uri.Compare(sessionUrl, pending.Url, UriComponents.HttpRequestUrl, UriFormat.SafeUnescaped, StringComparison.OrdinalIgnoreCase) == 0)
+            {
+                Select(Sessions[i]);
+                return;
+            }
+
+            if (samePath is null && sessionUrl.PathAndQuery == pending.Url.PathAndQuery)
+            {
+                samePath = Sessions[i];
+            }
+        }
+
+        if (samePath is not null)
+        {
+            Select(samePath);
+        }
+
+        void Select(SessionRow row)
+        {
+            _pendingComposerSession = null;
+            if (!FilteredSessions.Contains(row))
+            {
+                ComposerStatus += $" Session #{row.Id} is hidden by the filter.";
+                return;
+            }
+
+            SelectedSessionRow = row;
+            ComposerSessionSelected?.Invoke(row);
         }
     }
 }

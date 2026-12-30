@@ -536,6 +536,8 @@ Reissue.
 Both send through VioLens itself, so capture has to be running. What they
 send shows up as a new session, and goes through the AutoResponder,
 breakpoints, FiddlerScript and extensions just like traffic from a browser.
+When the response comes back, the Composer selects its session in the list
+and switches to **Inspectors** to show it (unless the filter hides it).
 The Host header is set from the URL, and Content-Length from the body. The
 URL can be `http://` or `https://` (a path with no URL is sent as HTTPS).
 Replay sends the captured request byte for byte, whatever its body.
