@@ -562,6 +562,14 @@ With Hex or a file, leave nothing after the blank line in the request text.
 **Edit in Composer** on a session whose body isn't text puts the body in
 the hex box for you, so it goes out exactly as captured.
 
+**History.** The **History** button next to **Execute** lists the requests
+you've sent from the Composer, newest first, with the method, URL and when
+it was sent. Pick one to put it back in the editor, body settings included,
+ready to edit or send again. Sending the same request again moves it to the
+top rather than listing it twice. The last 100 are kept in
+`composer-history.json` in the VioLens data folder, so they're there after a
+restart; **Clear History** at the bottom of the list forgets them.
+
 ## QuickExec
 
 The box under the session list is **QuickExec**, Fiddler Classic's command

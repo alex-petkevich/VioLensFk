@@ -1,5 +1,7 @@
+using System.Collections.ObjectModel;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using Violens.AppCore.Composer;
 using Violens.ProxyCore.Http;
 using Violens.AppCore.Text;
 using Violens.ProxyCore.Proxy;
@@ -41,6 +43,7 @@ public sealed partial class MainWindowViewModel
     private string _composerBodyFile = string.Empty;
     private string _composerStatus = "Type or paste a request, then Execute. Start capture first.";
     private bool _isSending;
+    private ComposerHistory? _composerHistory;
 
     /// <summary>Raised when something asks for the Composer tab to be shown (Edit in Composer).</summary>
     public event Action? ComposerShowRequested;
@@ -94,8 +97,16 @@ public sealed partial class MainWindowViewModel
         private set => SetField(ref _composerStatus, value);
     }
 
+    /// <summary>Requests sent from the Composer, newest first, for the History button.</summary>
+    public ObservableCollection<ComposerHistoryEntry> ComposerHistoryEntries { get; } = [];
+
+    public bool HasComposerHistory => ComposerHistoryEntries.Count > 0;
+
     /// <summary>Sends <see cref="ComposerText"/>.</summary>
     public RelayCommand ExecuteComposerCommand { get; }
+
+    /// <summary>Forgets every request in the Composer's history.</summary>
+    public RelayCommand ClearComposerHistoryCommand { get; }
 
     /// <summary>Sends the selected session's request again, unchanged.</summary>
     public RelayCommand ReplaySelectedSessionCommand { get; }
@@ -155,7 +166,69 @@ public sealed partial class MainWindowViewModel
                 break;
         }
 
-        await SendAsync(typed!, "Composer");
+        // What's in the editor, rather than what's sent, so loading it back
+        // gives the same text, hex or file to edit.
+        var entry = new ComposerHistoryEntry(
+            DateTimeOffset.Now, ComposerText, (int)_composerBodySource, ComposerHexBody, ComposerBodyFile);
+        await SendAsync(typed!, "Composer", onSending: () => AddComposerHistory(entry));
+    }
+
+    /// <summary>Loads the history file; called once, from the constructor.</summary>
+    private void InitializeComposerHistory(ComposerHistory? history)
+    {
+        try
+        {
+            _composerHistory = history ?? new ComposerHistory();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Composer] History unavailable: {ex.Message}");
+            return;
+        }
+
+        RefreshComposerHistory();
+    }
+
+    private void AddComposerHistory(ComposerHistoryEntry entry)
+    {
+        if (_composerHistory?.Add(entry) is { } error)
+        {
+            Console.WriteLine($"[Composer] {error}");
+        }
+
+        RefreshComposerHistory();
+    }
+
+    private void ClearComposerHistory()
+    {
+        if (_composerHistory?.Clear() is { } error)
+        {
+            Console.WriteLine($"[Composer] {error}");
+        }
+
+        RefreshComposerHistory();
+    }
+
+    private void RefreshComposerHistory()
+    {
+        ComposerHistoryEntries.Clear();
+        foreach (var entry in _composerHistory?.Entries ?? [])
+        {
+            ComposerHistoryEntries.Add(entry);
+        }
+
+        RaisePropertyChanged(nameof(HasComposerHistory));
+        ClearComposerHistoryCommand?.RaiseCanExecuteChanged();
+    }
+
+    /// <summary>Puts a request from the history back in the editor, as it was when it was sent.</summary>
+    public void LoadComposerHistoryEntry(ComposerHistoryEntry entry)
+    {
+        ComposerText = entry.RequestText;
+        ComposerHexBody = entry.HexBody;
+        ComposerBodyFile = entry.BodyFile;
+        ComposerBodySourceIndex = entry.BodySource;
+        ComposerStatus = $"Loaded {entry.Method} {entry.Url} from the history (sent {entry.SentAt.LocalDateTime:g}). Edit it, then Execute.";
     }
 
     private async void ReplaySelectedSession()
@@ -199,7 +272,8 @@ public sealed partial class MainWindowViewModel
         ComposerShowRequested?.Invoke();
     }
 
-    private async Task SendAsync(CapturedRequest typed, string what)
+    /// <param name="onSending">Called once the request is actually going out.</param>
+    private async Task SendAsync(CapturedRequest typed, string what, Action? onSending = null)
     {
         if (_proxy is not { } listener || _authority is null)
         {
@@ -213,6 +287,7 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        onSending?.Invoke();
         _isSending = true;
         RaiseComposerCanExecuteChanged();
         ComposerStatus = $"{what}: sending {toSend!.Method} {url}...";

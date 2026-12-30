@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Reflection;
 using Avalonia.Threading;
+using Violens.AppCore.Composer;
 using Violens.AppCore.Diagnostics;
 using Violens.AppCore.Migration;
 using Violens.AppCore.Preferences;
@@ -719,12 +720,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     /// <param name="chooseFormat">Null means no format picker.</param>
     /// <param name="policy">Null means this machine's policy (see PolicySettings.LoadMachine).</param>
     /// <param name="confirmPlaintextPassword">Asks before the proxy password goes to a proxy in plain text; null means send it.</param>
+    /// <param name="composerHistory">Null means the per-user file.</param>
     public MainWindowViewModel(
         Func<Task<bool>>? confirmCertificateTrust = null,
         PreferenceStore? preferences = null,
         Func<string, IReadOnlyList<FormatChoice>, string?, Task<FormatChoice?>>? chooseFormat = null,
         PolicySettings? policy = null,
-        Func<string, CancellationToken, Task<bool>>? confirmPlaintextPassword = null)
+        Func<string, CancellationToken, Task<bool>>? confirmPlaintextPassword = null,
+        ComposerHistory? composerHistory = null)
     {
         _confirmCertificateTrust = confirmCertificateTrust;
         _confirmPlaintextPassword = confirmPlaintextPassword;
@@ -785,6 +788,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         ExecuteComposerCommand = new RelayCommand(ExecuteComposer, () => CanSend);
         ReplaySelectedSessionCommand = new RelayCommand(ReplaySelectedSession, () => CanSend && SelectedSessionRow is not null);
         EditInComposerCommand = new RelayCommand(EditInComposer, () => SelectedSessionRow is not null);
+        ClearComposerHistoryCommand = new RelayCommand(ClearComposerHistory, () => HasComposerHistory);
+        InitializeComposerHistory(composerHistory);
 
         AddAutoResponderRuleCommand = new RelayCommand(AddAutoResponderRule);
         RemoveAutoResponderRuleCommand = new RelayCommand(RemoveSelectedAutoResponderRule, () => SelectedAutoResponderRule is not null);

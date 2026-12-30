@@ -471,6 +471,38 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>The Composer's History drop-down: the requests sent, newest first, then Clear History.</summary>
+    private void ComposerHistoryFlyout_Opening(object? sender, EventArgs e)
+    {
+        if (sender is not MenuFlyout flyout || _viewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        flyout.Items.Clear();
+        foreach (var entry in viewModel.ComposerHistoryEntries)
+        {
+            // TextBlocks, not a string header, so an underscore in a URL isn't
+            // taken as an access key.
+            var header = new Grid { ColumnDefinitions = new ColumnDefinitions("64,*,Auto") };
+            header.Children.Add(new TextBlock { Text = entry.Method, FontWeight = FontWeight.SemiBold });
+            var url = new TextBlock { Text = entry.Url, MaxWidth = 560, TextTrimming = TextTrimming.CharacterEllipsis };
+            ToolTip.SetTip(url, entry.Url);
+            Grid.SetColumn(url, 1);
+            header.Children.Add(url);
+            var sent = new TextBlock { Text = entry.SentAt.LocalDateTime.ToString("g"), Margin = new Thickness(16, 0, 0, 0), Opacity = 0.65 };
+            Grid.SetColumn(sent, 2);
+            header.Children.Add(sent);
+
+            var item = new MenuItem { Header = header };
+            item.Click += (_, _) => viewModel.LoadComposerHistoryEntry(entry);
+            flyout.Items.Add(item);
+        }
+
+        flyout.Items.Add(new Separator());
+        flyout.Items.Add(new MenuItem { Header = "_Clear History", Command = viewModel.ClearComposerHistoryCommand });
+    }
+
     /// <summary>The Composer's Browse button: a file to send as the request body.</summary>
     private async void BrowseComposerBodyFile_Click(object? sender, RoutedEventArgs e)
     {

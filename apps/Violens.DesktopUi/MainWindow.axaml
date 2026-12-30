@@ -907,6 +907,17 @@
           <DockPanel>
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,0,0,8">
               <Button Content="Execute" MinWidth="90" HorizontalContentAlignment="Center" Command="{Binding ExecuteComposerCommand}" Classes="accent" />
+              <!-- Fiddler Classic's Composer history, as a drop-down rather
+                   than a list beside the editor. Its items are built when it
+                   opens (MainWindow.axaml.cs). -->
+              <DropDownButton x:Name="ComposerHistoryButton"
+                              Content="{Binding ComposerHistoryEntries.Count, StringFormat='History ({0})'}"
+                              IsEnabled="{Binding HasComposerHistory}"
+                              ToolTip.Tip="Requests sent from the Composer, newest first. Pick one to edit and send it again.">
+                <DropDownButton.Flyout>
+                  <MenuFlyout Placement="BottomEdgeAlignedLeft" Opening="ComposerHistoryFlyout_Opening" />
+                </DropDownButton.Flyout>
+              </DropDownButton>
               <TextBlock Text="{Binding ComposerStatus}"
                          VerticalAlignment="Center"
                          TextWrapping="Wrap"
