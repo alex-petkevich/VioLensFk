@@ -145,9 +145,12 @@ session as it arrives. **View > Themes** switches the colours: **Default**
 The Request and Response panels have these tabs:
 
 - **Headers**: a table of header names and values.
-- **Raw**: the decoded text body. It decompresses gzip, deflate, Brotli
+- **Raw**: the whole message as text, like Fiddler's Raw view: the request
+  line (or status line), the headers, a blank line, then the decoded body.
+  It decompresses gzip, deflate, Brotli
   and zstd, and uses the character set from Content-Type (README.md has
-  the full list of what's handled).
+  the full list of what's handled). A body that can't be decompressed
+  shows the reason in its place.
 - **JSON** (only for a JSON body): the body pretty-printed, so an API
   response is easy to read. You get it for JSON content types, and for a
   body with no useful content type that turns out to be JSON.

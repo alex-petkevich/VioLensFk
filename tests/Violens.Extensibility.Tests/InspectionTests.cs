@@ -47,7 +47,7 @@ public class InspectionTests
             requestBody: Encoding.UTF8.GetBytes("hello world"));
 
         var content = Assert.IsType<TextContent>(inspector.Inspect(context));
-        Assert.Equal("hello world", content.Text);
+        Assert.EndsWith("\r\n\r\nhello world", content.Text);
     }
 
     [Fact]
@@ -62,16 +62,43 @@ public class InspectionTests
             requestBody: compressed);
 
         var content = Assert.IsType<TextContent>(inspector.Inspect(context));
-        Assert.Equal("the quick brown fox jumps over the lazy dog", content.Text);
+        Assert.EndsWith("\r\n\r\nthe quick brown fox jumps over the lazy dog", content.Text);
     }
 
     [Fact]
-    public void RawTextInspector_ReturnsAnEmptyTextContentForAnEmptyBody()
+    public void RawTextInspector_ShowsOnlyTheRequestLineAndHeadersForAnEmptyBody()
     {
         var inspector = new RawTextInspector();
-        var context = ContextFor(requestHeaders: [], requestBody: []);
+        var context = ContextFor(requestHeaders: [("Host", "example.test"), ("Accept", "*/*")], requestBody: []);
 
         var content = Assert.IsType<TextContent>(inspector.Inspect(context));
+        Assert.Equal("GET / HTTP/1.1\r\nHost: example.test\r\nAccept: */*\r\n\r\n", content.Text);
+    }
+
+    [Fact]
+    public void RawTextInspector_PutsTheStatusLineAndHeadersAboveTheResponseBody()
+    {
+        var request = new CapturedRequest("GET", "/", "HTTP/1.1", [], []);
+        var response = new CapturedResponse(
+            "HTTP/1.1", 404, "Not Found", [("Content-Type", "text/plain")], "missing"u8.ToArray());
+        var session = new Session(1, "example.test", DateTimeOffset.UtcNow, request, response);
+
+        var content = Assert.IsType<TextContent>(
+            new RawTextInspector().Inspect(new InspectorContext(session, InspectorSide.Response)));
+
+        Assert.Equal("HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\n\r\nmissing", content.Text);
+    }
+
+    [Fact]
+    public void RawTextInspector_ShowsNothingForAResponseThatHasNotArrived()
+    {
+        var request = new CapturedRequest("GET", "/", "HTTP/1.1", [], []);
+        var response = new CapturedResponse("HTTP/1.1", 0, "Response not captured", [], []);
+        var session = new Session(1, "example.test", DateTimeOffset.UtcNow, request, response);
+
+        var content = Assert.IsType<TextContent>(
+            new RawTextInspector().Inspect(new InspectorContext(session, InspectorSide.Response)));
+
         Assert.Equal(string.Empty, content.Text);
     }
 
@@ -87,7 +114,7 @@ public class InspectionTests
             requestBody: compressed);
 
         var content = Assert.IsType<TextContent>(inspector.Inspect(context));
-        Assert.Equal("the quick brown fox jumps over the lazy dog", content.Text);
+        Assert.EndsWith("\r\n\r\nthe quick brown fox jumps over the lazy dog", content.Text);
     }
 
     [Fact]
@@ -98,7 +125,8 @@ public class InspectionTests
             requestHeaders: [("Content-Encoding", "gzip")],
             requestBody: "not actually gzip"u8.ToArray());
 
-        Assert.IsType<ErrorContent>(inspector.Inspect(context));
+        var content = Assert.IsType<TextContent>(inspector.Inspect(context));
+        Assert.StartsWith("GET / HTTP/1.1\r\nContent-Encoding: gzip\r\n\r\n[", content.Text);
     }
 
     [Theory]
@@ -115,8 +143,9 @@ public class InspectionTests
             requestHeaders: [("Content-Encoding", token)],
             requestBody: [1, 2, 3, 4]);
 
-        var content = Assert.IsType<ErrorContent>(inspector.Inspect(context));
-        Assert.Contains(token, content.Message, StringComparison.OrdinalIgnoreCase);
+        var content = Assert.IsType<TextContent>(inspector.Inspect(context));
+        var body = content.Text[(content.Text.IndexOf("\r\n\r\n", StringComparison.Ordinal) + 4)..];
+        Assert.Contains(token, body, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -134,7 +163,7 @@ public class InspectionTests
             requestBody: compressed);
 
         var content = Assert.IsType<TextContent>(inspector.Inspect(context));
-        Assert.Equal("the quick brown fox jumps over the lazy dog", content.Text);
+        Assert.EndsWith("\r\n\r\nthe quick brown fox jumps over the lazy dog", content.Text);
     }
 
     [Fact]
@@ -151,7 +180,7 @@ public class InspectionTests
             requestBody: compressed);
 
         var content = Assert.IsType<TextContent>(inspector.Inspect(context));
-        Assert.Equal("the quick brown fox jumps over the lazy dog", content.Text);
+        Assert.EndsWith("\r\n\r\nthe quick brown fox jumps over the lazy dog", content.Text);
     }
 
     [Fact]
@@ -169,7 +198,7 @@ public class InspectionTests
             requestBody: chained);
 
         var content = Assert.IsType<TextContent>(inspector.Inspect(context));
-        Assert.Equal("the quick brown fox jumps over the lazy dog", content.Text);
+        Assert.EndsWith("\r\n\r\nthe quick brown fox jumps over the lazy dog", content.Text);
     }
 
     [Fact]
