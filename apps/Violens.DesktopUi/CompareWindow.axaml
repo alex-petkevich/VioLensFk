@@ -83,7 +83,7 @@
       <TextBlock x:Name="SummaryText" VerticalAlignment="Center" Foreground="{DynamicResource AppMutedTextBrush}" />
     </WrapPanel>
 
-    <TabControl x:Name="SidesTabs" Padding="0,6,0,0">
+    <TabControl x:Name="SidesTabs">
       <TabItem x:Name="RequestTab" Header="Request">
         <ListBox x:Name="RequestList"
                  Classes="diff"

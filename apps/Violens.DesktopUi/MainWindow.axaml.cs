@@ -396,6 +396,10 @@ public partial class MainWindow : Window
         MainSplitter.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
         MainSplitter.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch;
 
+        // A gap either side of the splitter, so neither pane touches it.
+        SessionListPane.Margin = columns ? new Thickness(0, 0, 6, 0) : new Thickness(0, 0, 0, 6);
+        DetailTabs.Margin = columns ? new Thickness(6, 0, 0, 0) : new Thickness(0, 6, 0, 0);
+
         Control[] panes = [SessionListPane, MainSplitter, DetailTabs];
         for (var i = 0; i < panes.Length; i++)
         {

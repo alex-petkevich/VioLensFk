@@ -21,6 +21,9 @@
       <SolidColorBrush x:Key="AppAccentBrush" Color="#2DD4E8" />
       <SolidColorBrush x:Key="AppSuccessBrush" Color="#34D399" />
       <SolidColorBrush x:Key="AppErrorBrush" Color="#F87171" />
+
+      <!-- No underline under the selected tab (see the TabItem styles). -->
+      <SolidColorBrush x:Key="TabItemHeaderSelectedPipeFill" Color="Transparent" />
     </ResourceDictionary>
   </Application.Resources>
 
@@ -29,5 +32,40 @@
     <!-- DataGrid ships its own theme separately from FluentTheme; without
          this include the control renders unstyled. -->
     <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
+
+    <!-- Compact, separated tabs on every tab strip (Fluent's are 48px tall
+         with large text and no outline): each header is outlined, the
+         selected one in the accent colour, and a line under the strip
+         separates it from the evenly padded content. -->
+    <Style Selector="TabControl">
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="TabControl /template/ ItemsPresenter#PART_ItemsPresenter">
+      <Setter Property="Margin" Value="0" />
+    </Style>
+    <Style Selector="TabControl /template/ ContentPresenter#PART_SelectedContentHost, TabControl /template/ ContentPresenter#PART_SelectedContentHost2">
+      <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="Padding" Value="0,8,0,0" />
+    </Style>
+    <Style Selector="TabItem">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="12,5" />
+      <Setter Property="Margin" Value="0,0,3,0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1,1,1,0" />
+      <Setter Property="CornerRadius" Value="4,4,0,0" />
+    </Style>
+    <Style Selector="TabItem:selected">
+      <Setter Property="Background" Value="{DynamicResource AppPanelBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AppAccentBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
+    </Style>
+    <!-- Fluent's underline sits right under the text and reads as a link;
+         the outline and colour above mark the selected tab instead. The
+         brush is overridden in the resources, as Fluent's selected state
+         would show the underline over a style. -->
   </Application.Styles>
 </Application>

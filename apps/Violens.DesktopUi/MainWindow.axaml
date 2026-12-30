@@ -864,8 +864,8 @@
         </TabControl.Styles>
         <TabItem Header="Inspectors" x:Name="InspectorsTab">
       <Grid ColumnDefinitions="*,4,*">
-        <DockPanel Grid.Column="0">
-          <TextBlock DockPanel.Dock="Top" Text="Request" FontWeight="Bold" Foreground="{DynamicResource AppAccentBrush}" Margin="0,0,0,4" />
+        <DockPanel Grid.Column="0" Margin="0,0,8,0">
+          <TextBlock DockPanel.Dock="Top" Text="Request" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Margin="2,0,0,8" />
           <TabControl ItemsSource="{Binding RequestInspectors}">
             <TabControl.ItemTemplate>
               <DataTemplate x:DataType="vm:InspectorTabViewModel">
@@ -882,8 +882,8 @@
 
         <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch" Background="{DynamicResource AppBorderBrush}" />
 
-        <DockPanel Grid.Column="2">
-          <TextBlock DockPanel.Dock="Top" Text="Response" FontWeight="Bold" Foreground="{DynamicResource AppAccentBrush}" Margin="0,0,0,4" />
+        <DockPanel Grid.Column="2" Margin="8,0,0,0">
+          <TextBlock DockPanel.Dock="Top" Text="Response" FontWeight="SemiBold" Foreground="{DynamicResource AppAccentBrush}" Margin="2,0,0,8" />
           <TabControl ItemsSource="{Binding ResponseInspectors}">
             <TabControl.ItemTemplate>
               <DataTemplate x:DataType="vm:InspectorTabViewModel">
@@ -904,9 +904,9 @@
              with an https:// URL, headers, blank line, body), sent through
              VioLens so the exchange is captured as a new session. -->
         <TabItem Header="Composer" x:Name="ComposerTab">
-          <DockPanel Margin="0,6,0,0">
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="0,0,0,6">
-              <Button Content="Execute" Command="{Binding ExecuteComposerCommand}" Classes="accent" />
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,0,0,8">
+              <Button Content="Execute" MinWidth="90" HorizontalContentAlignment="Center" Command="{Binding ExecuteComposerCommand}" Classes="accent" />
               <TextBlock Text="{Binding ComposerStatus}"
                          VerticalAlignment="Center"
                          TextWrapping="Wrap"
@@ -915,7 +915,7 @@
             <!-- Where the body comes from: typed in the request text, hex
                  (for bytes that aren't text, so they're sent exactly), or a
                  file. Edit in Composer picks hex for a body that isn't text. -->
-            <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,6,0,0">
+            <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,8,0,0">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock Text="Body" VerticalAlignment="Center" />
                 <ComboBox SelectedIndex="{Binding ComposerBodySourceIndex, Mode=TwoWay}" MinWidth="200">
@@ -949,7 +949,7 @@
         <!-- The selected session's phases, like the Timing tab in browsers'
              developer tools. -->
         <TabItem Header="Timing">
-          <ScrollViewer Margin="0,6,0,0">
+          <ScrollViewer>
             <StackPanel Spacing="8">
               <TextBlock Text="{Binding TimingHeader}" TextWrapping="Wrap" />
               <ItemsControl ItemsSource="{Binding TimingPhases}">
@@ -977,8 +977,8 @@
              in full below (JSON indented, binary as hex). See
              MainWindowViewModel.WebSocket.cs. -->
         <TabItem Header="WebSocket">
-          <DockPanel Margin="0,6,0,0">
-            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,6">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,8">
               <TextBlock Text="{Binding WebSocketHeader}" TextWrapping="Wrap" />
               <CheckBox Content="Hide pings and pongs" IsChecked="{Binding HideWebSocketControlMessages, Mode=TwoWay}" />
             </StackPanel>
@@ -1024,7 +1024,7 @@
         <!-- Totals and breakdowns for the sessions the filter shows: by
              type, status and host, the slowest requests, and easy wins. -->
         <TabItem Header="Statistics" IsSelected="{Binding IsStatisticsTabSelected, Mode=TwoWay}">
-          <ScrollViewer Margin="0,6,0,0">
+          <ScrollViewer>
             <StackPanel Spacing="10">
               <StackPanel Orientation="Horizontal" Spacing="10">
                 <Button Content="Refresh" Command="{Binding RefreshStatisticsCommand}" />
