@@ -74,6 +74,15 @@ public partial class MainWindow : Window
     private bool _placementApplied;
     private bool _composerHistoryMenuPending;
 
+    /// <summary>A session dragged from the list, within this process only.</summary>
+    private static readonly DataFormat<Models.SessionRow> SessionRowFormat =
+        DataFormat.CreateInProcessFormat<Models.SessionRow>("Violens.SessionRow");
+
+    // A left press on a session row, until it's released or becomes a drag.
+    private PointerPressedEventArgs? _sessionPress;
+    private Models.SessionRow? _sessionPressRow;
+    private bool _sessionDragging;
+
     // The window's last position and size while it was neither maximized
     // nor minimized -- what's saved, so a maximized window comes back
     // maximized and un-maximizes to where it was.
@@ -103,6 +112,13 @@ public partial class MainWindow : Window
         // Clicking a session shows it in the Inspectors tab, as in Fiddler.
         // handledEventsToo: the grid handles the press itself to select the row.
         SessionsDataGrid.AddHandler(PointerReleasedEvent, SessionsDataGrid_PointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+
+        // Dragging a session onto the details pane opens it in the Composer.
+        SessionsDataGrid.AddHandler(PointerPressedEvent, SessionsDataGrid_PointerPressed, RoutingStrategies.Bubble, handledEventsToo: true);
+        SessionsDataGrid.AddHandler(PointerMovedEvent, SessionsDataGrid_PointerMoved, RoutingStrategies.Bubble, handledEventsToo: true);
+        DragDrop.SetAllowDrop(DetailTabs, true);
+        DetailTabs.AddHandler(DragDrop.DragOverEvent, DetailTabs_DragOver, RoutingStrategies.Bubble, handledEventsToo: true);
+        DetailTabs.AddHandler(DragDrop.DropEvent, DetailTabs_Drop, RoutingStrategies.Bubble, handledEventsToo: true);
 
         // Tunnel, so Up and Down reach the history before the text box uses them.
         QuickExecBox.AddHandler(KeyDownEvent, QuickExecBox_KeyDown, RoutingStrategies.Tunnel);
@@ -475,8 +491,85 @@ public partial class MainWindow : Window
         SessionsDataGrid.ScrollIntoView(row, null);
     }
 
+    private void SessionsDataGrid_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _sessionDragging = false;
+        _sessionPress = null;
+        _sessionPressRow = null;
+        if (e.GetCurrentPoint(SessionsDataGrid).Properties.IsLeftButtonPressed &&
+            (e.Source as Visual)?.FindAncestorOfType<DataGridRow>(includeSelf: true) is { DataContext: Models.SessionRow row })
+        {
+            _sessionPress = e;
+            _sessionPressRow = row;
+        }
+    }
+
+    private async void SessionsDataGrid_PointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_sessionPress is not { } press || _sessionPressRow is not { } row || _sessionDragging)
+        {
+            return;
+        }
+
+        if (!e.GetCurrentPoint(SessionsDataGrid).Properties.IsLeftButtonPressed)
+        {
+            _sessionPress = null;
+            return;
+        }
+
+        var start = press.GetPosition(SessionsDataGrid);
+        var now = e.GetPosition(SessionsDataGrid);
+        if (Math.Abs(now.X - start.X) < 6 && Math.Abs(now.Y - start.Y) < 6)
+        {
+            return;
+        }
+
+        // A drag, not a click: the release mustn't switch to Inspectors.
+        _sessionDragging = true;
+        _sessionPress = null;
+        var data = new DataTransfer();
+        data.Add(DataTransferItem.Create(SessionRowFormat, row));
+        try
+        {
+            await DragDrop.DoDragDropAsync(press, data, DragDropEffects.Copy);
+        }
+        finally
+        {
+            _sessionPressRow = null;
+        }
+    }
+
+    private void DetailTabs_DragOver(object? sender, DragEventArgs e)
+    {
+        if (!e.DataTransfer.Contains(SessionRowFormat))
+        {
+            e.DragEffects = DragDropEffects.None;
+            return;
+        }
+
+        e.DragEffects = DragDropEffects.Copy;
+        e.Handled = true;
+    }
+
+    private void DetailTabs_Drop(object? sender, DragEventArgs e)
+    {
+        if (e.DataTransfer.TryGetValue(SessionRowFormat) is { } row && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.EditInComposer(row);
+            ShowComposerTab();
+            e.DragEffects = DragDropEffects.Copy;
+            e.Handled = true;
+        }
+    }
+
     private void SessionsDataGrid_PointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        if (_sessionDragging)
+        {
+            _sessionDragging = false;
+            return;
+        }
+
         if (e.InitialPressMouseButton == MouseButton.Left &&
             (e.Source as Visual)?.FindAncestorOfType<DataGridRow>(includeSelf: true) is { DataContext: Models.SessionRow })
         {

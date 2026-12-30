@@ -572,6 +572,11 @@ With Hex or a file, leave nothing after the blank line in the request text.
 **Edit in Composer** on a session whose body isn't text puts the body in
 the hex box for you, so it goes out exactly as captured.
 
+**Drag a session in.** Drag a session from the list and drop it anywhere on
+the tabs on the right to load its request, headers and body, into the
+Composer, as **Edit in Composer** does. A drag doesn't switch to
+Inspectors the way a click does, so you stay in the Composer.
+
 **History.** The **History** button next to **Execute** lists the requests
 you've sent from the Composer, newest first, with the method, URL and when
 it was sent. Pick one to put it back in the editor, body settings included,

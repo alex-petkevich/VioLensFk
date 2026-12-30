@@ -274,7 +274,16 @@ public sealed partial class MainWindowViewModel
 
     private void EditInComposer()
     {
-        if (SelectedSessionRow?.Session is not { } session)
+        if (SelectedSessionRow is { } row)
+        {
+            EditInComposer(row);
+        }
+    }
+
+    /// <summary>Puts a session's request, headers and body, in the Composer (Edit in Composer, or a session dropped on it).</summary>
+    public void EditInComposer(SessionRow row)
+    {
+        if (row.Session is not { } session)
         {
             return;
         }
