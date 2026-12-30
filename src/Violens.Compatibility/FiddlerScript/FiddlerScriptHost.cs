@@ -1,5 +1,6 @@
 using Jint;
 using Jint.Native;
+using Jint.Runtime;
 
 namespace Violens.Compatibility.FiddlerScript;
 // (System.Linq is implicitly available via ImplicitUsings; see the .csproj.)
@@ -116,13 +117,17 @@ public sealed class FiddlerScriptHost
         _engine.Evaluate($"typeof Handlers !== 'undefined' && typeof Handlers.{Guard(handlerName)} === 'function'").AsBoolean();
 
     /// <summary>Reads a <see cref="RulesMenuOption"/>'s current value straight off the running script's own <c>Handlers</c> field -- there's no separate cached copy anywhere, so a value a handler itself changed mid-run is always what this returns.</summary>
-    public bool GetRulesOptionValue(string fieldName) => EvaluateField(fieldName).AsBoolean();
+    public bool GetRulesOptionValue(string fieldName) => TypeConverter.ToBoolean(EvaluateField(fieldName));
 
     /// <summary>Sets a <see cref="RulesMenuOption"/>'s field on the running script.</summary>
     public void SetRulesOptionValue(string fieldName, bool value) => AssignField(fieldName, value);
 
-    /// <summary>Same as <see cref="GetRulesOptionValue"/>, for a <see cref="RulesMenuStringOption"/>'s <c>String</c> field.</summary>
-    public string GetRulesStringValue(string fieldName) => EvaluateField(fieldName).AsString();
+    /// <summary>Same as <see cref="GetRulesOptionValue"/>, for a <see cref="RulesMenuStringOption"/>'s <c>String</c> field. A <c>null</c> field (Fiddler's own <c>sUA</c> starts that way) reads as <see cref="string.Empty"/>.</summary>
+    public string GetRulesStringValue(string fieldName)
+    {
+        var value = EvaluateField(fieldName);
+        return value.IsNull() || value.IsUndefined() ? string.Empty : TypeConverter.ToString(value);
+    }
 
     /// <summary>Same as <see cref="SetRulesOptionValue"/>, for a <see cref="RulesMenuStringOption"/>'s <c>String</c> field -- <paramref name="value"/> is expected to be one of that option's own <see cref="RulesStringChoice.Value"/>s, though nothing here enforces that; the desktop UI only ever offers the declared choices.</summary>
     public void SetRulesStringValue(string fieldName, string value) => AssignField(fieldName, value);

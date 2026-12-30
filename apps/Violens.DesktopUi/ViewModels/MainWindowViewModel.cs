@@ -1261,7 +1261,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
               $"OnBeforeRequest: {(_fiddlerScriptRunner.HasOnBeforeRequest ? "yes" : "no")}, " +
               $"OnBeforeResponse: {(_fiddlerScriptRunner.HasOnBeforeResponse ? "yes" : "no")}.";
 
-        RefreshScriptMenus();
+        try
+        {
+            RefreshScriptMenus();
+        }
+        catch (Exception ex)
+        {
+            FiddlerScriptStatus += $" Couldn't build the script's menus: {ex.Message}";
+        }
     }
 
     /// <summary>Rebuilds the script menus from scratch; reloads are rare, so no diffing.</summary>

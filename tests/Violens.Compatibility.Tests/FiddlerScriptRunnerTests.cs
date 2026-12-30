@@ -356,6 +356,22 @@ public class FiddlerScriptRunnerTests
     }
 
     [Fact]
+    public void GetRulesStringValue_OfANullField_ReturnsEmptyInsteadOfThrowing()
+    {
+        // Fiddler's stock CustomRules.js declares its User-Agents field this way.
+        const string script = """
+            class Handlers {
+                [RulesString("Send &User-Agent", true)]
+                [RulesStringValue(0, "First", "first-value")]
+                public static var sUA: String = null;
+            }
+            """;
+        var runner = LoadedRunner(script);
+
+        Assert.Equal(string.Empty, runner.GetRulesStringValue("sUA"));
+    }
+
+    [Fact]
     public void ABindPrefBooleanField_LoadsItsPersistedValueOnLoad()
     {
         const string script = """
