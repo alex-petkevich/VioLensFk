@@ -208,6 +208,7 @@ public partial class MainWindow : Window
             _viewModel.FindResultsChanged += RefreshFindHighlights;
             _viewModel.QuickExecSelectionRequested += SelectQuickExecMatches;
             ApplyPlacement(_viewModel);
+            ApplyLayout();
             RefreshScriptColumns();
             AddExtensionTabs(_viewModel);
             AttachExtensionMenusAndColumns();
@@ -342,11 +343,51 @@ public partial class MainWindow : Window
         {
             RefreshScriptColumns();
         }
+        else if (e.PropertyName == nameof(MainWindowViewModel.UseColumnLayout))
+        {
+            ApplyLayout();
+        }
         else if (e.PropertyName == nameof(MainWindowViewModel.SelectedSessionRow) &&
                  _viewModel?.SelectedSessionRow is { IsFindMatch: true } match)
         {
             // Find and Find Next select a match that may be scrolled out of view.
             SessionsDataGrid.ScrollIntoView(match, null);
+        }
+    }
+
+    /// <summary>
+    /// View &gt; Default Layout puts the session list above the tabs; Column
+    /// Layout, as in Fiddler Classic, puts it on the left with the tabs to
+    /// its right. Rebuilds the split grid's rows or columns, so a splitter
+    /// position dragged in the other layout isn't kept.
+    /// </summary>
+    private void ApplyLayout()
+    {
+        var columns = _viewModel?.UseColumnLayout == true;
+        MainSplitGrid.RowDefinitions = new RowDefinitions(columns ? "*" : "2*,4,3*");
+        MainSplitGrid.ColumnDefinitions = new ColumnDefinitions(columns ? "2*,4,3*" : "*");
+
+        if (columns)
+        {
+            MainSplitter.ResizeDirection = GridResizeDirection.Columns;
+            MainSplitter.Width = 4;
+            MainSplitter.Height = double.NaN;
+        }
+        else
+        {
+            MainSplitter.ResizeDirection = GridResizeDirection.Rows;
+            MainSplitter.Width = double.NaN;
+            MainSplitter.Height = 4;
+        }
+
+        MainSplitter.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+        MainSplitter.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch;
+
+        Control[] panes = [SessionListPane, MainSplitter, DetailTabs];
+        for (var i = 0; i < panes.Length; i++)
+        {
+            Grid.SetRow(panes[i], columns ? 0 : i);
+            Grid.SetColumn(panes[i], columns ? i : 0);
         }
     }
 

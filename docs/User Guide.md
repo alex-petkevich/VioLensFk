@@ -133,7 +133,11 @@ them at the address VioLens shows. If you started VioLens with
 Every request/response pair VioLens sees appears as a row in the main
 grid: number, time, status, method, URL, and request/response sizes. Click a
 row to see its **Request** and **Response** panels below, each with its own
-tabs:
+tabs. **View > Column Layout** puts the session list on the left with the
+tabs to its right, as in Fiddler Classic; **View > Default Layout** puts it
+back above them.
+
+The Request and Response panels have these tabs:
 
 - **Headers**: a table of header names and values.
 - **Raw**: the decoded text body. It decompresses gzip, deflate, Brotli
@@ -923,6 +927,7 @@ and macOS:
 - Whether to accept commands from `violens-exec`
 - How many sessions to keep
 - The window's size and position, and whether it was maximized
+- The layout (View > Default Layout or Column Layout)
 - The session list's columns: which are shown, their order and widths
 - TextWizard's last conversion and character encoding
 - The AutoResponder rules (in their own file, `autoresponder-rules.json`,

@@ -15,6 +15,12 @@ internal static class PreferenceKeys
     public const string ShowLegacyExtensionHostPanel = "violens.ui.panels.legacyhost";
     public const string ShowAlsoBreakOnRow = "violens.ui.panels.alsobreakon";
 
+    /// <summary>
+    /// View &gt; Column Layout: the session list on the left with the tabs
+    /// beside it, as in Fiddler Classic, rather than above them.
+    /// </summary>
+    public const string ColumnLayout = "violens.ui.layout.columns";
+
     public const string FilterText = "violens.ui.filter.text";
 
     /// <summary>How many sessions to keep, oldest removed first; 0 keeps every session.</summary>

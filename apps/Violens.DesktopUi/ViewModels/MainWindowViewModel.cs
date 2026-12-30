@@ -101,6 +101,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     private bool _showExtensionsPanel;
     private bool _showLegacyExtensionHostPanel;
     private bool _showAlsoBreakOnRow;
+    private bool _useColumnLayout;
 
     /// <summary>Restarted on every capture, so the dot stays lit through a burst.</summary>
     private readonly DispatcherTimer _captureFlashTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
@@ -393,6 +394,40 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     public RelayCommand LoadFiddlerScriptCommand { get; }
     public RelayCommand ReloadFiddlerScriptCommand { get; }
+
+    /// <summary>
+    /// View &gt; Column Layout: the session list on the left and the tabs on
+    /// the right. Otherwise (Default Layout) the list is above the tabs.
+    /// </summary>
+    public bool UseColumnLayout
+    {
+        get => _useColumnLayout;
+        set
+        {
+            if (SetField(ref _useColumnLayout, value))
+            {
+                _preferences.SetBoolPref(PreferenceKeys.ColumnLayout, value);
+                RaisePropertyChanged(nameof(UseDefaultLayout));
+            }
+        }
+    }
+
+    /// <summary>
+    /// View &gt; Default Layout, the radio item opposite
+    /// <see cref="UseColumnLayout"/>. Only choosing it does anything:
+    /// unchecking it happens when the other item is chosen.
+    /// </summary>
+    public bool UseDefaultLayout
+    {
+        get => !_useColumnLayout;
+        set
+        {
+            if (value)
+            {
+                UseColumnLayout = false;
+            }
+        }
+    }
 
     public bool ShowFiddlerScriptPanel
     {
@@ -809,6 +844,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         _showExtensionsPanel = _preferences.GetBoolPref(PreferenceKeys.ShowExtensionsPanel, false);
         _showLegacyExtensionHostPanel = _preferences.GetBoolPref(PreferenceKeys.ShowLegacyExtensionHostPanel, false);
         _showAlsoBreakOnRow = _preferences.GetBoolPref(PreferenceKeys.ShowAlsoBreakOnRow, false);
+        _useColumnLayout = _preferences.GetBoolPref(PreferenceKeys.ColumnLayout, false);
 
         _filterText = _preferences.GetStringPref(PreferenceKeys.FilterText, string.Empty);
         _query = SessionQuery.Parse(_filterText);

@@ -190,6 +190,13 @@
         <MenuItem Header="Remove _Root Certificate" Command="{Binding RemoveRootCertificateCommand}" />
       </MenuItem>
 
+      <!-- Where the session list goes, as in Fiddler Classic's View menu:
+           above the tabs, or to their left. MainWindow.axaml.cs moves it. -->
+      <MenuItem Header="_View" x:Name="ViewMenu">
+        <MenuItem Header="_Default Layout" ToggleType="Radio" GroupName="Layout" IsChecked="{Binding UseDefaultLayout, Mode=TwoWay}" />
+        <MenuItem Header="_Column Layout" ToggleType="Radio" GroupName="Layout" IsChecked="{Binding UseColumnLayout, Mode=TwoWay}" />
+      </MenuItem>
+
       <!-- Documentation opens the bundled User Guide. About and Copy
            Diagnostic Info are Click handlers because they need this window
            (as the dialog's owner, and for the clipboard). -->
@@ -689,10 +696,12 @@
       </StackPanel>
     </Border>
 
-    <Grid RowDefinitions="2*,4,3*">
+    <!-- The session list above the tabs, or beside them in Column Layout
+         (see ApplyLayout in MainWindow.axaml.cs). -->
+    <Grid x:Name="MainSplitGrid" RowDefinitions="2*,4,3*">
       <!-- DataGridTextColumn.Binding doesn't support compiled bindings. -->
       <!-- The request summary under the list, as in browsers' developer tools. -->
-      <DockPanel Grid.Row="0">
+      <DockPanel Grid.Row="0" x:Name="SessionListPane">
       <!-- QuickExec, as in Fiddler Classic: commands such as ?text, @host,
            =404, >40k, select, allbut, cls, bpu, go (Alt+Q to get here, Up
            and Down for earlier commands). See MainWindowViewModel.QuickExec.cs. -->
@@ -831,7 +840,7 @@
       </DataGrid>
       </DockPanel>
 
-      <GridSplitter Grid.Row="1" Height="4" HorizontalAlignment="Stretch" Background="{DynamicResource AppBorderBrush}" />
+      <GridSplitter Grid.Row="1" x:Name="MainSplitter" Height="4" HorizontalAlignment="Stretch" Background="{DynamicResource AppBorderBrush}" />
 
       <!-- Request and Response side by side, each with its inspector tabs. -->
       <!-- Inspectors, Composer, then any tabs extensions add (Fiddler
