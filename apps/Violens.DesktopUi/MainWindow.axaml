@@ -918,6 +918,10 @@
                   <MenuFlyout Placement="BottomEdgeAlignedLeft" />
                 </DropDownButton.Flyout>
               </DropDownButton>
+              <CheckBox Content="Follow Redirects"
+                        IsChecked="{Binding ComposerFollowRedirects}"
+                        VerticalAlignment="Center"
+                        ToolTip.Tip="Send the request a redirect (301, 302, 303, 307, 308) points to, as a browser would, up to 10 times. Each request shows as its own session." />
               <TextBlock Text="{Binding ComposerStatus}"
                          VerticalAlignment="Center"
                          TextWrapping="Wrap"

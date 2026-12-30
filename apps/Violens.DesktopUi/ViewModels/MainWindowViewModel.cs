@@ -935,6 +935,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         _useColumnLayout = _preferences.GetBoolPref(PreferenceKeys.ColumnLayout, false);
         _stayOnTop = _preferences.GetBoolPref(PreferenceKeys.StayOnTop, false);
         _autoScrollSessions = _preferences.GetBoolPref(PreferenceKeys.AutoScrollSessions, true);
+        _composerFollowRedirects = _preferences.GetBoolPref(PreferenceKeys.ComposerFollowRedirects, true);
         _theme = _preferences.GetStringPref(PreferenceKeys.Theme, "default").Trim().ToLowerInvariant() switch
         {
             "light" => AppTheme.Light,

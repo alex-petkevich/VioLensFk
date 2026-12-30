@@ -30,6 +30,9 @@ internal static class PreferenceKeys
     /// <summary>View &gt; Themes: <c>default</c>, <c>light</c> or <c>dark</c>.</summary>
     public const string Theme = "violens.ui.theme";
 
+    /// <summary>Whether the Composer follows redirects.</summary>
+    public const string ComposerFollowRedirects = "violens.ui.composer.followredirects";
+
     public const string FilterText = "violens.ui.filter.text";
 
     /// <summary>How many sessions to keep, oldest removed first; 0 keeps every session.</summary>

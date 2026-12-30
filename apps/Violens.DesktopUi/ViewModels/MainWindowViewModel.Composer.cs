@@ -44,7 +44,24 @@ public sealed partial class MainWindowViewModel
     private string _composerBodyFile = string.Empty;
     private string _composerStatus = "Type or paste a request, then Execute. Start capture first.";
     private bool _isSending;
+    private bool _composerFollowRedirects = true;
     private ComposerHistory? _composerHistory;
+
+    /// <summary>
+    /// Whether Execute follows redirects (3xx with a Location), as Fiddler
+    /// Classic's Composer can. On by default.
+    /// </summary>
+    public bool ComposerFollowRedirects
+    {
+        get => _composerFollowRedirects;
+        set
+        {
+            if (SetField(ref _composerFollowRedirects, value))
+            {
+                _preferences.SetBoolPref(PreferenceKeys.ComposerFollowRedirects, value);
+            }
+        }
+    }
 
     /// <summary>Raised when something asks for the Composer tab to be shown (Edit in Composer).</summary>
     public event Action? ComposerShowRequested;
@@ -182,7 +199,7 @@ public sealed partial class MainWindowViewModel
         // gives the same text, hex or file to edit.
         var entry = new ComposerHistoryEntry(
             DateTimeOffset.Now, ComposerText, (int)_composerBodySource, ComposerHexBody, ComposerBodyFile);
-        await SendAsync(typed!, "Composer", onSending: () => AddComposerHistory(entry), selectSession: true);
+        await SendAsync(typed!, "Composer", onSending: () => AddComposerHistory(entry), selectSession: true, followRedirects: ComposerFollowRedirects);
     }
 
     /// <summary>Loads the history file; called once, from the constructor.</summary>
@@ -286,7 +303,12 @@ public sealed partial class MainWindowViewModel
 
     /// <param name="onSending">Called once the request is actually going out.</param>
     /// <param name="selectSession">Select the session it produces and show it in the Inspectors tab.</param>
-    private async Task SendAsync(CapturedRequest typed, string what, Action? onSending = null, bool selectSession = false)
+    /// <param name="followRedirects">
+    /// Send the request a redirect asks for, as a browser would (see
+    /// <see cref="ComposerRedirects"/>), up to <see cref="ComposerRedirects.MaxRedirects"/>
+    /// times. Each request is captured as a session; the last one is selected.
+    /// </param>
+    private async Task SendAsync(CapturedRequest typed, string what, Action? onSending = null, bool selectSession = false, bool followRedirects = false)
     {
         if (_proxy is not { } listener || _authority is null)
         {
@@ -311,7 +333,33 @@ public sealed partial class MainWindowViewModel
             // Generous: a breakpoint may hold the request while someone edits it.
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(10));
             var response = await Task.Run(() => ComposerClient.SendAsync(listener.Port, rootDer, url!, toSend, timeout.Token));
+            var redirects = 0;
+            while (followRedirects &&
+                   ComposerRedirects.TryGetNext(url!, toSend, response, out var nextUrl, out var nextRequest))
+            {
+                if (redirects == ComposerRedirects.MaxRedirects)
+                {
+                    break;
+                }
+
+                redirects++;
+                url = nextUrl;
+                toSend = nextRequest!;
+                ComposerStatus = $"{what}: following redirect {redirects} to {toSend.Method} {url}...";
+                sentAt = DateTimeOffset.Now;
+                response = await Task.Run(() => ComposerClient.SendAsync(listener.Port, rootDer, url!, toSend, timeout.Token));
+            }
+
             ComposerStatus = $"{what}: {response.StatusCode} {response.ReasonPhrase} from {toSend.Method} {url}. It's the newest session in the list.";
+            if (redirects > 0)
+            {
+                ComposerStatus += redirects == 1 ? " Followed 1 redirect." : $" Followed {redirects} redirects.";
+            }
+
+            if (redirects == ComposerRedirects.MaxRedirects && ComposerRedirects.TryGetNext(url!, toSend, response, out _, out _))
+            {
+                ComposerStatus += $" Stopped after {ComposerRedirects.MaxRedirects} redirects.";
+            }
             if (HttpVersions.IsHttp2(toSend.HttpVersion) && !HttpVersions.IsHttp2(response.HttpVersion))
             {
                 ComposerStatus += " It went over HTTP/1.1: turn on Use HTTP/2 with browsers (Tools > Connections) to send HTTP/2.";

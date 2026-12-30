@@ -538,6 +538,14 @@ send shows up as a new session, and goes through the AutoResponder,
 breakpoints, FiddlerScript and extensions just like traffic from a browser.
 When the response comes back, the Composer selects its session in the list
 and switches to **Inspectors** to show it (unless the filter hides it).
+
+**Follow Redirects** (next to **History**, on unless you turn it off) makes
+Execute follow a redirect -- 301, 302, 303, 307 or 308 with a Location --
+as a browser would, up to 10 in a row. 303, and 301 or 302 after a POST,
+become a GET without the body; 307 and 308 send the same method and body
+again. A redirect to another site doesn't get the Authorization header. Each
+request shows as its own session, and the last one is selected. Replay
+never follows redirects.
 The Host header is set from the URL, and Content-Length from the body. The
 URL can be `http://` or `https://` (a path with no URL is sent as HTTPS).
 Replay sends the captured request byte for byte, whatever its body.
